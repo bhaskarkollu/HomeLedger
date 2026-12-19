@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ p.store }} · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><a href="/purchases" class="small">← Purchases</a>
+    <h1>{{ p.store }} · {{ p.paid|money }}</h1>
+    <p class="muted">{{ p.purchased_at|date }}{% if p.location %} · {{ p.location }}{% endif %} · {{ p.payment_mode|label }}{% if p.card_last4 %} ··{{ p.card_last4 }}{% endif %} · for {{ names.get(p.owner_member_id, '—') }}</p>
+  </div>
+  <div class="btn-row">
+    {% if p.receipt_id %}<a class="btn" href="/receipts/{{ p.receipt_id }}">Receipt</a>{% endif %}
+    <a class="btn" href="/purchases/{{ p.id }}/edit">Edit</a>
+    <form method="post" action="/purchases/{{ p.id }}/delete" class="inline" onsubmit="return confirm('Delete this purchase?')"><button class="btn btn-danger">Delete</button></form>
+  </div>
+</header>
+
+{% if p.return_by %}
+<section class="card" style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+  <div><strong>Return by {{ p.return_by|date }}</strong> <span class="sub">({{ p.return_by|days }})</span>{% if p.kept %} <span class="pill pill-ok">Kept</span>{% endif %}</div>
+  <form method="post" action="/purchases/{{ p.id }}/kept" class="inline"><input type="hidden" name="next" value="/purchases/{{ p.id }}?ok=Updated"><input type="hidden" name="kept" value="{{ 'false' if p.kept else 'true' }}"><button class="btn btn-sm">{{ 'Track returns again' if p.kept else 'Mark kept' }}</button></form>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="table-wrap"><table class="data">
+  {% if p.kind == 'food' %}
+    <thead><tr><th>Dish</th><th class="num">Qty</th><th class="num">Serves</th><th class="num">Price</th><th class="num">Paid</th></tr></thead>
+    <tbody>{% for f in p.food_items %}<tr><td>{{ f.dish }}</td><td class="num">{{ f.qty }}</td><td class="num">{{ f.serves or '' }}</td><td class="num">{{ f.unit_price|money }}</td><td class="num">{{ f.paid|money }}</td></tr>{% endfor %}</tbody>
+  {% else %}
+    <thead><tr><th>Item</th><th>SKU</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th class="num">Paid</th><th>Category</th><th>For</th></tr></thead>
+    <tbody>{% for it in p['items'] %}<tr><td>{{ it.name }}{% if it.url %}<br><a class="sub" href="{{ it.url }}" target="_blank" rel="noopener noreferrer">{{ it.url|host }}</a>{% endif %}</td><td>{{ it.sku or '' }}</td><td class="num">{{ it.qty }}</td><td class="num">{{ it.unit_price|money }}</td><td class="num">{{ it.discount|money if it.discount else '' }}</td><td class="num">{{ it.paid|money }}</td><td>{{ it.category|label }}</td><td>{{ names.get(it.member_id, '—') }}</td></tr>{% endfor %}</tbody>
+  {% endif %}
+  </table></div>
+  <div class="totals" style="margin-top:12px">
+    <span class="sub">Subtotal</span><span class="num">{{ p.subtotal|money }}</span>
+    {% if p.discount_total %}<span class="sub">Discounts</span><span class="num">−{{ p.discount_total|money }}</span>{% endif %}
+    <span class="sub">Tax</span><span class="num">{{ p.tax|money }}</span>
+    {% if p.tip %}<span class="sub">Tip</span><span class="num">{{ p.tip|money }}</span>{% endif %}
+    <strong>Paid</strong><strong class="num">{{ p.paid|money }}</strong>
+  </div>
+  {% if p.notes %}<p class="sub">{{ p.notes }}</p>{% endif %}
+</section>
+<p class="sub">Source: {{ p.source|label }} · created {{ p.created_at|date('%b %-d, %Y %H:%M') }} UTC · updated {{ p.updated_at|date('%b %-d, %Y %H:%M') }} UTC</p>
+{% endblock %}

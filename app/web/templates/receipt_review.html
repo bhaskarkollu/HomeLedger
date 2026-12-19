@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Review receipt · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><a href="/purchases" class="small">← Purchases</a><h1>Review receipt</h1></div>
+  {% set st = r.status %}
+  {% if st in ('parsed', 'needs_review') %}
+    {% set n_low = conf.values()|select('lt', 0.7)|list|length %}
+    <span class="pill {{ 'pill-ok' if n_low == 0 and 'totals_mismatch' not in (p.flags or []) else 'pill-warn' }}">
+      Parsed{% if r.ocr_confidence %} · {{ (r.ocr_confidence * 100)|round|int }}% OCR confidence{% endif %}{% if 'totals_mismatch' in (p.flags or []) %} · check totals{% elif n_low == 0 %} · totals match{% endif %}</span>
+  {% elif st == 'confirmed' %}<a class="btn" href="/purchases/{{ r.purchase_id }}">Saved purchase</a>
+  {% elif st == 'failed' %}<span class="pill pill-bad">Could not read</span>
+  {% else %}<span class="pill pill-warn">{{ st|label }}</span>{% endif %}
+</header>
+
+{% if st in ('queued', 'processing', 'fetching') %}
+  <section class="card" hx-get="/receipts/{{ r.id }}/status" hx-trigger="every 2s" hx-swap="innerHTML">
+    {% include "partials/receipt_status.html" %}
+  </section>
+{% else %}
+<div class="receipt-layout">
+  <figure class="card receipt-preview" style="margin:0">
+    {% if r.file_id and r.content_type and r.content_type.startswith('image/') %}
+      <img src="/receipts/{{ r.id }}/file" alt="Uploaded receipt">
+    {% elif r.file_id and r.content_type == 'application/pdf' %}
+      <iframe src="/receipts/{{ r.id }}/file" title="Uploaded receipt PDF"></iframe>
+    {% elif r.raw_text %}
+      <pre>{{ r.raw_text }}</pre>
+    {% endif %}
+    {% if r.url %}<figcaption class="sub"><a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.url|host }}</a></figcaption>{% endif %}
+    {% if r.error %}<p class="flash flash-err">{{ r.error }}</p>{% endif %}
+  </figure>
+
+  {% if st != 'confirmed' %}
+  <form method="post" action="/receipts/{{ r.id }}/confirm" class="card stack receipt-form">
+    <p class="sub">Yellow fields were hard to read. Check them, choose who it belongs to, then save. Nothing is added to your history until you confirm.</p>
+    {% include "partials/purchase_fields.html" %}
+    <div class="btn-row" style="justify-content:flex-end">
+      <button class="btn btn-danger" type="submit" form="discard">Discard</button>
+      <button class="btn btn-primary" type="submit">Confirm and save</button>
+    </div>
+  </form>
+  <form id="discard" method="post" action="/receipts/{{ r.id }}/delete" onsubmit="return confirm('Discard this receipt?')"></form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

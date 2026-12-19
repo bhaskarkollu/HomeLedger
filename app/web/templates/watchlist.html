@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Watchlist · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Watchlist</h1><p class="muted">Items and stores to watch. Prices are fetched by the isolated crawler from store pages and your API keys.</p></div></header>
+
+<form method="post" action="/watchlist/new" class="card form-grid">
+  <div class="field span-2"><label for="wt">Item</label><input id="wt" name="title" required placeholder="iPad Air 11 inch"></div>
+  <div class="field span-2"><label for="wu">Product link</label><input id="wu" name="url" type="url" placeholder="https://…"></div>
+  <div class="field"><label for="ws">Stores to watch</label><input id="ws" name="stores" placeholder="Best Buy, Costco"></div>
+  <div class="field"><label for="wtp">Target price</label><input id="wtp" name="target_price" inputmode="decimal"></div>
+  <div class="field"><label for="wm">For</label><select id="wm" name="member_id"><option value="">Me</option><option value="household">Household</option>{% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></div>
+  <div class="field" style="justify-content:flex-end"><button class="btn btn-primary">Watch</button></div>
+</form>
+
+<div class="grid-cards">
+{% for it in items %}
+  {% set a = it.advice %}
+  <article class="card watch-card">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+      <div><strong>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener noreferrer">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}</strong>
+        <div class="sub">{{ it.stores or it.retailer_domain or 'No store yet' }}{% if it.target_price %} · target {{ it.target_price|money }}{% endif %}{% if it.member_id %} · for {{ names.get(it.member_id, '') }}{% endif %}</div></div>
+      <span class="pill {{ 'pill-ok' if a == 'BUY_NOW' else ('pill-warn' if a in ('WAIT', 'WAIT_FOR_SALE') else 'pill-muted') }}">{{ a|replace('_', ' ') }}</span>
+    </div>
+    {% if it.sparkline %}<svg class="spark" viewBox="0 0 300 48" preserveAspectRatio="none" role="img" aria-label="Price history, now {{ it.current_price|money }}"><polyline fill="none" stroke="{{ '#0F766E' if a == 'BUY_NOW' else '#B45309' }}" stroke-width="2" points="{{ it.sparkline }}"/></svg>{% endif %}
+    <div class="sub">{% if it.current_price %}Now <strong>{{ it.current_price|money }}</strong> · low {{ it.low_price|money }} · high {{ it.high_price|money }}{% else %}No price yet{% endif %}</div>
+    <div class="sub">{{ it.advice_reason }}</div>
+    {% if it.last_error %}<div class="sub" style="color:var(--warning)">Last check: {{ it.last_error }}{% if not it.active %} · tracking paused{% endif %}</div>{% endif %}
+    <div class="btn-row">
+      <form method="post" action="/watchlist/{{ it.id }}/price" class="btn-row" style="gap:6px"><label class="sr-only" for="mp{{ loop.index }}">Price seen</label><input id="mp{{ loop.index }}" name="price" class="input" inputmode="decimal" placeholder="Price seen" style="width:110px"><button class="btn btn-sm">Log</button></form>
+      <form method="post" action="/watchlist/{{ it.id }}/delete" class="inline"><button class="btn-link small" style="color:var(--critical)">Remove</button></form>
+    </div>
+  </article>
+{% else %}
+  <p class="empty">Nothing on your watchlist yet.</p>
+{% endfor %}
+</div>
+{% endblock %}

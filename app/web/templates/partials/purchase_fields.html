@@ -1,0 +1,47 @@
+{# Shared purchase form body. Expects: p, members, categories, payment_modes, conf (optional) #}
+{% set conf = conf or {} %}
+{% macro low(key) %}{{ 'low' if conf.get(key) is not none and conf.get(key) < 0.7 else '' }}{% endmacro %}
+<div class="form-grid">
+  <div class="field span-2 {{ low('store') }}"><label for="store">Store / restaurant</label><input id="store" name="store" required value="{{ p.store or '' }}"></div>
+  <div class="field"><label for="location">Location</label><input id="location" name="location" value="{{ p.location or '' }}"></div>
+  <div class="field {{ low('purchased_at') }}"><label for="purchased_at">Date</label><input id="purchased_at" name="purchased_at" type="date" required value="{{ p.purchased_at|date('%Y-%m-%d') if p.purchased_at else '' }}"></div>
+  <div class="field {{ low('payment_mode') }}"><label for="payment_mode">Paid with</label><select id="payment_mode" name="payment_mode">{% for m in payment_modes %}<option value="{{ m }}" {% if (p.payment_mode or 'card') == m %}selected{% endif %}>{{ m|label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="card_last4">Card last 4</label><input id="card_last4" name="card_last4" inputmode="numeric" maxlength="4" pattern="\d{4}" value="{{ p.card_last4 or '' }}"></div>
+  <div class="field"><label for="owner">Belongs to</label><select id="owner" name="owner_member_id">{% for m in members %}<option value="{{ m.id }}" {% if (p.owner_member_id or '') == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></div>
+  <div class="field {{ low('kind') }}"><label for="kind">Type</label><select id="kind" name="kind"><option value="retail" {% if p.kind != 'food' %}selected{% endif %}>Retail</option><option value="food" {% if p.kind == 'food' %}selected{% endif %}>Restaurant / food</option></select></div>
+  <div class="field"><label for="category">Category</label><select id="category" name="category"><option value="">Auto</option>{% for c in categories %}<option value="{{ c }}" {% if p.category == c %}selected{% endif %}>{{ c|label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="return_by">Return by</label><input id="return_by" name="return_by" type="date" value="{{ p.return_by|date('%Y-%m-%d') if p.return_by else '' }}"><span class="hint">Blank = store policy</span></div>
+</div>
+
+{% if p.kind == 'food' %}
+<div class="table-wrap"><table class="data">
+  <thead><tr><th>Dish</th><th class="num">Qty</th><th class="num">Serves</th><th class="num">Price</th><th class="num">Paid</th></tr></thead>
+  <tbody>{% for f in p.food_items or [{}] %}
+    <tr><td><label class="sr-only" for="fd{{ loop.index0 }}">Dish</label><input id="fd{{ loop.index0 }}" class="input" name="food_items-{{ loop.index0 }}-dish" value="{{ f.dish or '' }}"></td>
+      <td><input class="input" aria-label="Quantity" name="food_items-{{ loop.index0 }}-qty" inputmode="numeric" style="width:60px" value="{{ f.qty or '' }}"></td>
+      <td><input class="input" aria-label="Serves" name="food_items-{{ loop.index0 }}-serves" inputmode="numeric" style="width:60px" value="{{ f.serves or p.serves or '' }}"></td>
+      <td><input class="input" aria-label="Unit price" name="food_items-{{ loop.index0 }}-unit_price" inputmode="decimal" style="width:90px" value="{{ f.unit_price or '' }}"></td>
+      <td><input class="input" aria-label="Paid" name="food_items-{{ loop.index0 }}-paid" inputmode="decimal" style="width:90px" value="{{ f.paid or '' }}"></td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}
+<div class="table-wrap {{ low('items') }}"><table class="data">
+  <thead><tr><th>Item</th><th>SKU / item no.</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th>Category</th><th>For</th><th>Product link (price tracking)</th></tr></thead>
+  <tbody>{% for it in p['items'] or [{}] %}{% set i = loop.index0 %}
+    <tr><td><label class="sr-only" for="in{{ i }}">Item name</label><input id="in{{ i }}" class="input" name="items-{{ i }}-name" value="{{ it.name or '' }}" style="min-width:160px"></td>
+      <td><input class="input" aria-label="SKU" name="items-{{ i }}-sku" value="{{ it.sku or it.item_number or '' }}" style="width:130px"></td>
+      <td><input class="input" aria-label="Quantity" name="items-{{ i }}-qty" inputmode="decimal" style="width:60px" value="{{ it.qty or '' }}"></td>
+      <td><input class="input" aria-label="Unit price" name="items-{{ i }}-unit_price" inputmode="decimal" style="width:90px" value="{{ it.unit_price or '' }}"></td>
+      <td><input class="input" aria-label="Discount" name="items-{{ i }}-discount" inputmode="decimal" style="width:80px" value="{{ it.discount or '' }}"></td>
+      <td><select class="input" aria-label="Category" name="items-{{ i }}-category" style="width:130px"><option value="">Auto</option>{% for c in categories %}<option value="{{ c }}" {% if it.category == c %}selected{% endif %}>{{ c|label }}</option>{% endfor %}</select></td>
+      <td><select class="input" aria-label="For" name="items-{{ i }}-member_id" style="width:120px"><option value="">Same</option>{% for m in members[1:] %}<option value="{{ m.id }}" {% if it.member_id == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></td>
+      <td><input class="input" aria-label="Product link" name="items-{{ i }}-url" type="url" placeholder="https://…" value="{{ it.url or '' }}" style="min-width:180px"></td></tr>
+  {% endfor %}</tbody></table></div>
+{% endif %}
+
+<div class="totals">
+  <label class="sub" for="discount_total">Receipt discounts</label><input id="discount_total" class="input" name="discount_total" inputmode="decimal" value="{{ p.discount_total or '' }}">
+  <label class="sub {{ low('tax') }}" for="tax">Tax</label><input id="tax" class="input" name="tax" inputmode="decimal" value="{{ p.tax or '' }}">
+  <label class="sub" for="tip">Tip</label><input id="tip" class="input" name="tip" inputmode="decimal" value="{{ p.tip or '' }}">
+  <label class="sub {{ low('total') }}" for="total"><strong>Total</strong></label><input id="total" class="input" name="total" inputmode="decimal" value="{{ p.total or '' }}" placeholder="auto">
+</div>
+<div class="field"><label for="notes">Notes</label><input id="notes" name="notes" value="{{ p.notes or '' }}"></div>

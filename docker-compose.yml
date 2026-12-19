@@ -1,0 +1,131 @@
+# HomeLedger stack.
+#   Dev (auto-loads docker-compose.override.yml):  docker compose up --build
+#   Prod (no DB ports, no reload):                 docker compose -f docker-compose.yml up -d --build
+# First run: `python3 scripts/setup.py` (creates .env and secrets/, builds, starts, seeds).
+
+x-app: &app
+  build: .
+  image: homeledger-app:latest
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    mongo: { condition: service_healthy }
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "alembic upgrade head && python -m app.db.indexes && python -m app.cli.seed"]
+    healthcheck: { disable: true }
+
+  web:
+    <<: *app
+    ports: ["${WEB_PORT:-8000}:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      mongo: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker-ocr:
+    <<: *app
+    command: >
+      celery -A app.workers.celery_app worker -Q ocr --pool=prefork
+      --concurrency=${OCR_PROCS:-2} -n ocr@%h -l INFO
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d ocr@$$HOSTNAME -t 5 | grep -q pong"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  worker-crawl:
+    <<: *app
+    command: >
+      celery -A app.workers.celery_app worker -Q crawl --pool=threads
+      --concurrency=4 -n crawl@%h -l INFO
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d crawl@$$HOSTNAME -t 5 | grep -q pong"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  beat:
+    <<: *app
+    command: celery -A app.workers.celery_app beat -l INFO --schedule /tmp/celerybeat-schedule
+    healthcheck: { disable: true }
+
+  # Isolated crawler (ADR-010): open-source crawlers in their own image and shell.
+  # Reaches only Redis (crawl_net, internal) and the internet (egress). No app code, no DB access.
+  crawler-sandbox:
+    build: ./crawler_sandbox
+    image: homeledger-crawler:latest
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/1
+      SANDBOX_SPIDER_PROCS: ${SANDBOX_SPIDER_PROCS:-4}
+      SANDBOX_CONCURRENT_REQUESTS: ${SANDBOX_CONCURRENT_REQUESTS:-64}
+      SANDBOX_PER_DOMAIN: ${SANDBOX_PER_DOMAIN:-2}
+      SANDBOX_PLAYWRIGHT_CONTEXTS: ${SANDBOX_PLAYWRIGHT_CONTEXTS:-4}
+    secrets: [retailer_keys]
+    read_only: true
+    tmpfs: ["/tmp:size=256m", "/home/crawler:size=64m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    cpus: 1.0
+    pids_limit: 256
+    networks: [crawl_net, egress]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo_data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hl}
+      POSTGRES_DB: ${POSTGRES_DB:-homeledger}
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hl} -d ${POSTGRES_DB:-homeledger}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+    networks: [default, crawl_net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  default: {}
+  crawl_net: { internal: true }   # sandbox <-> redis only
+  egress: {}                      # sandbox -> internet
+
+secrets:
+  retailer_keys:
+    file: ./secrets/retailer_keys.json   # {} by default; see secrets/README.md
+
+volumes:
+  mongo_data: {}
+  pg_data: {}
+  redis_data: {}

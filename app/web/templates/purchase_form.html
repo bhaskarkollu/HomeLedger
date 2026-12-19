@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><div><a href="/purchases" class="small">← Purchases</a><h1>{{ title }}</h1></div></header>
+{% if errors %}<div class="flash flash-err">{% for e in errors %}{{ e.loc|last }}: {{ e.msg }}<br>{% endfor %}</div>{% endif %}
+<form method="post" action="{{ action }}" class="card stack">
+  {% include "partials/purchase_fields.html" %}
+  <div class="btn-row"><button class="btn btn-primary" type="submit">Save purchase</button><a class="btn" href="/purchases">Cancel</a></div>
+  <p class="sub">Leave rows blank to skip them. Items with a product link are price-checked during the return window.</p>
+</form>
+{% endblock %}

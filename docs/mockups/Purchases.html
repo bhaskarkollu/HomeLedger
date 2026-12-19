@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Purchases</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#0F766E}a:hover{color:#115E59}
+h1,h2{font-family:'Space Grotesk',sans-serif}
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<div style="font-family: Inter, sans-serif; color: #111827; background: #F6F7F9; display: flex; flex-wrap: wrap; min-height: 1100px">
+  <nav aria-label="Main" style="flex: 1 1 240px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E5E7EB; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+    <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; padding: 0 12px 24px; color: #0F766E">HomeLedger</div>
+    <a href="Main.html" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Dashboard</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; background: #E6F4F1; color: #0F766E; font-weight: 600">Purchases</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Spend</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Plans &amp; policies</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Watchlist</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Family</a>
+    <div style="flex-grow: 1"></div>
+    <a href="Login.html" style="color: #B91C1C; font-weight: 600; text-decoration: none; padding: 12px">Log out</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1180px">
+    <h1 style="margin: 0; font-size: 30px">Purchases</h1>
+
+    <section aria-label="Add a purchase" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <a href="ReceiptReview.html" style="text-decoration: none; color: #111827; background: #FFFFFF; border: 2px dashed #0F766E; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><strong style="color: #0F766E">Upload receipt</strong><span style="font-size: 13px; color: #4B5563">Photo, image or PDF · OCR</span></a>
+      <a href="#" style="text-decoration: none; color: #111827; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><strong>Paste receipt link</strong><span style="font-size: 13px; color: #4B5563">E-receipt or order page</span></a>
+      <a href="#" style="text-decoration: none; color: #111827; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><strong>Import card statement</strong><span style="font-size: 13px; color: #4B5563">CSV or PDF</span></a>
+      <a href="#" style="text-decoration: none; color: #111827; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 6px"><strong>Add manually</strong><span style="font-size: 13px; color: #4B5563">Store, items, amounts</span></a>
+    </section>
+
+    <details open style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 18px 20px">
+      <summary style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Return window · 7 open</span><span style="font-size: 13px; color: #4B5563">Soonest deadline first · prices checked every 6 h</span></summary>
+      <div style="overflow-x: auto; margin-top: 12px">
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px">
+        <thead><tr style="text-align: left; color: #4B5563; font-size: 12px; text-transform: uppercase; letter-spacing: .04em"><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Item</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Member</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Paid</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Price now</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Return by</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Action</th></tr></thead>
+        <tbody>
+          <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Dyson V12 vacuum</strong><br><span style="color: #4B5563">Target</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Household</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$629.99</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$629.99</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; color: #B91C1C; font-weight: 600">Dec 18 · 2 d</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><a href="#">Mark kept</a></td></tr>
+          <tr style="background: #F0FAF7"><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Sony WH-1000XM5</strong><br><span style="color: #4B5563">Best Buy</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Alex</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$399.99</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right; color: #0F766E; font-weight: 600">$359.99 ↓$40</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 22 · 6 d</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><a href="#" style="font-weight: 600">Price adjust</a></td></tr>
+          <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Kids' winter jacket</strong><br><span style="color: #4B5563">Old Navy</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Maya</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$54.00</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$54.00</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 30 · 14 d</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><a href="#">Mark kept</a></td></tr>
+          <tr style="background: #F0FAF7"><td style="padding: 12px 8px"><strong>Instant Pot Duo 8 qt</strong><br><span style="color: #4B5563">Amazon</span></td><td style="padding: 12px 8px">Household</td><td style="padding: 12px 8px; text-align: right">$119.95</td><td style="padding: 12px 8px; text-align: right; color: #0F766E; font-weight: 600">$89.99 ↓$30</td><td style="padding: 12px 8px">Jan 15 · 30 d</td><td style="padding: 12px 8px"><a href="#" style="font-weight: 600">Return &amp; rebuy</a></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </details>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px">History</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <label for="mem" style="position: absolute; left: -9999px">Member</label><select id="mem" style="font: inherit; font-size: 14px; height: 40px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; background: #FFFFFF"><option>All members</option><option>Alex</option><option>Priya</option><option>Maya</option></select>
+          <label for="cat" style="position: absolute; left: -9999px">Category</label><select id="cat" style="font: inherit; font-size: 14px; height: 40px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; background: #FFFFFF"><option>All categories</option><option>Food</option><option>Travel</option><option>Electronics</option></select>
+        </div>
+      </div>
+      <div style="overflow-x: auto">
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px">
+        <thead><tr style="text-align: left; color: #4B5563; font-size: 12px; text-transform: uppercase; letter-spacing: .04em"><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Date</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Store</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Category</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Member</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Paid with</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Total</th></tr></thead>
+        <tbody>
+          <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 15</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Olive Garden</strong> · 4 dishes, serves 4</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Food</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Family</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Amex ··1004</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$86.40</td></tr>
+          <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 14</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Costco</strong> · 23 items</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Household</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Household</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Visa ··4417</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$312.58</td></tr>
+          <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 12</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Best Buy</strong> · 1 item</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Electronics</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Alex</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Visa ··4417</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$432.99</td></tr>
+          <tr><td style="padding: 12px 8px">Dec 10</td><td style="padding: 12px 8px"><strong>Delta</strong> · ATL to DEN</td><td style="padding: 12px 8px">Travel</td><td style="padding: 12px 8px">Priya</td><td style="padding: 12px 8px">Amex ··1004</td><td style="padding: 12px 8px; text-align: right">$246.20</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

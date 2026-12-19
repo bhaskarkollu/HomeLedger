@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Receipt review</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#0F766E}a:hover{color:#115E59}
+h1,h2{font-family:'Space Grotesk',sans-serif}
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<div style="font-family: Inter, sans-serif; color: #111827; background: #F6F7F9; padding: 32px 40px; box-sizing: border-box; min-height: 960px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px">
+    <div>
+      <a href="Purchases.html" style="font-size: 14px; font-weight: 600; text-decoration: none">← Purchases</a>
+      <h1 style="margin: 6px 0 0; font-size: 28px">Review receipt</h1>
+    </div>
+    <span style="font-size: 13px; background: #E6F4F1; color: #0F766E; padding: 6px 12px; border-radius: 999px; font-weight: 600">Parsed · 94% confidence · totals match</span>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <figure aria-label="Uploaded receipt" style="margin: 0; flex: 1 1 300px; max-width: 360px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 24px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.7; color: #374151; box-sizing: border-box">
+      <div style="text-align: center; font-weight: 700; font-size: 14px; color: #111827">TARGET</div>
+      <div style="text-align: center">Store T-1123 · Atlanta, GA</div>
+      <div style="text-align: center">12/03/2026 · 4:12 PM</div>
+      <div style="border-top: 1px dashed #9CA3AF; margin: 10px 0"></div>
+      <div style="display: flex; justify-content: space-between"><span>DYSON V12 DETECT</span><span>649.99</span></div>
+      <div>  072-04-1188</div>
+      <div style="display: flex; justify-content: space-between"><span>  CIRCLE OFFER</span><span>-20.00</span></div>
+      <div style="display: flex; justify-content: space-between"><span>UP&amp;UP PAPER TOWEL</span><span>18.99</span></div>
+      <div>  003-01-0447</div>
+      <div style="display: flex; justify-content: space-between"><span>CAT&amp;JACK MITTENS</span><span>8.00</span></div>
+      <div>  248-11-2093 2 @ 4.00</div>
+      <div style="border-top: 1px dashed #9CA3AF; margin: 10px 0"></div>
+      <div style="display: flex; justify-content: space-between"><span>SUBTOTAL</span><span>656.98</span></div>
+      <div style="display: flex; justify-content: space-between"><span>TAX 8.9%</span><span>58.47</span></div>
+      <div style="display: flex; justify-content: space-between; font-weight: 700; color: #111827"><span>TOTAL</span><span>715.45</span></div>
+      <div>VISA ··4417  CHIP</div>
+      <div style="margin-top: 8px">RETURN BY 12/18/2026 (ELEC)</div>
+    </figure>
+
+    <form style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+        <div style="display: flex; flex-direction: column; gap: 4px"><label for="st" style="font-size: 13px; font-weight: 600">Store</label><input id="st" value="Target T-1123" style="font: inherit; font-size: 14px; height: 42px; padding: 0 10px; border: 1px solid #D1D5DB; border-radius: 8px; min-width: 0"></div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><label for="loc" style="font-size: 13px; font-weight: 600">Location</label><input id="loc" value="Atlanta, GA" style="font: inherit; font-size: 14px; height: 42px; padding: 0 10px; border: 1px solid #D1D5DB; border-radius: 8px; min-width: 0"></div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><label for="dt" style="font-size: 13px; font-weight: 600">Date</label><input id="dt" value="Dec 3, 2026" style="font: inherit; font-size: 14px; height: 42px; padding: 0 10px; border: 1px solid #D1D5DB; border-radius: 8px; min-width: 0"></div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><label for="pm" style="font-size: 13px; font-weight: 600">Payment</label><input id="pm" value="Visa ··4417" style="font: inherit; font-size: 14px; height: 42px; padding: 0 10px; border: 1px solid #D1D5DB; border-radius: 8px; min-width: 0"></div>
+      </div>
+      <fieldset style="border: 0; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+        <legend style="font-size: 13px; font-weight: 600; padding-bottom: 8px">Belongs to</legend>
+        <button type="button" style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #374151">Alex (me)</button>
+        <button type="button" style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #374151">Priya</button>
+        <button type="button" style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #374151">Maya</button>
+        <button type="button" aria-pressed="true" style="font: inherit; font-size: 14px; font-weight: 600; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #0F766E; background: #E6F4F1; color: #0F766E">Household</button>
+        <span style="font-size: 13px; color: #4B5563">or tag per item below</span>
+      </fieldset>
+      <div style="overflow-x: auto">
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 600px">
+        <thead><tr style="text-align: left; color: #4B5563; font-size: 12px; text-transform: uppercase; letter-spacing: .04em"><th style="padding: 8px; border-bottom: 1px solid #E5E7EB">Item</th><th style="padding: 8px; border-bottom: 1px solid #E5E7EB">SKU / item no.</th><th style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Qty</th><th style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Price</th><th style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Discount</th><th style="padding: 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Paid</th><th style="padding: 8px; border-bottom: 1px solid #E5E7EB">For</th></tr></thead>
+        <tbody>
+          <tr><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6">Dyson V12 Detect</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6">072-04-1188</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">1</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$649.99</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">−$20.00</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$629.99</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6">Household</td></tr>
+          <tr><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6">up&amp;up Paper towels</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6">003-01-0447</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">1</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$18.99</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$0.00</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$18.99</td><td style="padding: 10px 8px; border-bottom: 1px solid #F3F4F6">Household</td></tr>
+          <tr style="background: #FEF3C7"><td style="padding: 10px 8px">Cat &amp; Jack mittens <span style="font-size: 12px; color: #92400E; font-weight: 600">check</span></td><td style="padding: 10px 8px">248-11-2093</td><td style="padding: 10px 8px; text-align: right">2</td><td style="padding: 10px 8px; text-align: right">$4.00</td><td style="padding: 10px 8px; text-align: right">$0.00</td><td style="padding: 10px 8px; text-align: right">$8.00</td><td style="padding: 10px 8px">Maya</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-top: 1px solid #E5E7EB; padding-top: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: #374151">
+          <span>Category: <strong>Household, Electronics</strong></span>
+          <span>Return by: <strong style="color: #B91C1C">Dec 18</strong> (Target electronics, 15 days)</span>
+          <span>Price tracking: <strong>on</strong> for Dyson V12</span>
+        </div>
+        <div style="display: grid; grid-template-columns: auto auto; gap: 4px 24px; font-size: 14px; text-align: right">
+          <span style="color: #4B5563">Subtotal</span><span>$676.98</span>
+          <span style="color: #4B5563">Discounts</span><span>−$20.00</span>
+          <span style="color: #4B5563">Tax</span><span>$58.47</span>
+          <strong>Paid</strong><strong>$715.45</strong>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 12px">
+        <button type="button" style="font: inherit; font-weight: 600; height: 48px; padding: 0 20px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #111827">Discard</button>
+        <a href="Purchases.html" style="display: flex; align-items: center; height: 48px; padding: 0 24px; border-radius: 10px; background: #0F766E; color: #FFFFFF; font-weight: 600; text-decoration: none">Confirm and save</a>
+      </div>
+    </form>
+  </div>
+</div>
+</body>
+</html>

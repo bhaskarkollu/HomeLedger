@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F7F9}
+a{color:#0F766E}a:hover{color:#115E59}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif}
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<div style="font-family: Inter, sans-serif; color: #111827; background: #F6F7F9; display: flex; flex-wrap: wrap; min-height: 1180px">
+  <nav aria-label="Main" style="flex: 1 1 240px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E5E7EB; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+    <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; padding: 0 12px 24px; color: #0F766E">HomeLedger</div>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; background: #E6F4F1; color: #0F766E; font-weight: 600">Dashboard</a>
+    <a href="Purchases.html" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Purchases</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Spend</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Plans &amp; policies</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Watchlist</a>
+    <a href="#" style="text-decoration: none; padding: 12px; border-radius: 8px; color: #374151">Family</a>
+    <div style="flex-grow: 1"></div>
+    <div style="border-top: 1px solid #E5E7EB; padding: 16px 12px 0; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-weight: 600">Alex Morgan</div>
+      <div style="font-size: 13px; color: #4B5563">4 family members</div>
+      <a href="Login.html" style="color: #B91C1C; font-weight: 600; text-decoration: none; padding: 8px 0">Log out</a>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1180px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+      <div>
+        <h1 style="margin: 0; font-size: 30px">Hi Alex, 3 things need you this week</h1>
+        <p style="margin: 6px 0 0; color: #4B5563">Wednesday, Dec 16 · household of 4</p>
+      </div>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap">
+        <button style="font: inherit; font-weight: 600; padding: 12px 18px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #111827">Import statement</button>
+        <button style="font: inherit; font-weight: 600; padding: 12px 18px; border-radius: 10px; border: 0; background: #0F766E; color: #FFFFFF">+ Add receipt</button>
+      </div>
+    </header>
+
+    <section aria-label="Alerts" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+      <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; color: #0F766E; text-transform: uppercase; letter-spacing: .04em">Price drop · $40 back</span>
+        <strong>Sony WH-1000XM5 now $359</strong>
+        <span style="font-size: 14px; color: #4B5563">Paid $399 at Best Buy · return by Dec 22 (6 days)</span>
+        <a href="#" style="font-size: 14px; font-weight: 600">Request price adjustment</a>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; color: #B91C1C; text-transform: uppercase; letter-spacing: .04em">Return closing · 2 days</span>
+        <strong>Dyson V12 vacuum</strong>
+        <span style="font-size: 14px; color: #4B5563">Target · $629.99 · last day Dec 18</span>
+        <a href="#" style="font-size: 14px; font-weight: 600">Mark as kept</a>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; color: #B45309; text-transform: uppercase; letter-spacing: .04em">Renewal · 24 days</span>
+        <strong>Auto insurance, GEICO</strong>
+        <span style="font-size: 14px; color: #4B5563">Renews Jan 9 · $812 / 6 mo · compare quotes</span>
+        <a href="#" style="font-size: 14px; font-weight: 600">Review policy</a>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section style="flex: 3 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+          <h2 style="margin: 0; font-size: 20px">Deals for you</h2>
+          <span style="font-size: 13px; color: #4B5563">Sorted by expiry · matched to interests and plans</span>
+        </div>
+        <div style="overflow-x: auto; margin-top: 12px">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px">
+          <thead><tr style="text-align: left; color: #4B5563; font-size: 12px; text-transform: uppercase; letter-spacing: .04em">
+            <th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Deal</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">For</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Why</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB; text-align: right">Price</th><th style="padding: 10px 8px; border-bottom: 1px solid #E5E7EB">Ends</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>LEGO Botanicals set</strong><br><span style="color: #4B5563">Amazon</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Maya</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Birthday list</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$39.99 <s style="color: #6B7280">$59.99</s></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; color: #B91C1C; font-weight: 600">Today</td></tr>
+            <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Peloton app, 3 months</strong><br><span style="color: #4B5563">Peloton</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Alex</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Hobby: gym</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$0 trial</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 18</td></tr>
+            <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>United DEN round trip</strong><br><span style="color: #4B5563">united.com</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Family</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Trip: Denver, Feb</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$218 pp</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 20</td></tr>
+            <tr><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6"><strong>Nike Pegasus 41</strong><br><span style="color: #4B5563">Nike</span></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Priya</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Favorite brand</td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6; text-align: right">$104 <s style="color: #6B7280">$140</s></td><td style="padding: 12px 8px; border-bottom: 1px solid #F3F4F6">Dec 26</td></tr>
+            <tr><td style="padding: 12px 8px"><strong>Costco household restock</strong><br><span style="color: #4B5563">Costco</span></td><td style="padding: 12px 8px">Household</td><td style="padding: 12px 8px">Usual store</td><td style="padding: 12px 8px; text-align: right">$15 off $100</td><td style="padding: 12px 8px">Jan 3</td></tr>
+          </tbody>
+        </table>
+        </div>
+      </section>
+
+      <section style="flex: 2 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 20px">Upcoming plans</h2>
+        <div style="display: flex; gap: 14px; align-items: flex-start">
+          <div style="width: 52px; flex-shrink: 0; text-align: center; background: #E6F4F1; border-radius: 10px; padding: 6px 0; color: #0F766E"><div style="font-size: 12px; font-weight: 600">DEC</div><div style="font-size: 20px; font-weight: 700">28</div></div>
+          <div><strong>Maya's 10th birthday</strong><div style="font-size: 14px; color: #4B5563">Gift list: 3 items · 1 price drop · order by Dec 22</div></div>
+        </div>
+        <div style="display: flex; gap: 14px; align-items: flex-start">
+          <div style="width: 52px; flex-shrink: 0; text-align: center; background: #F3F4F6; border-radius: 10px; padding: 6px 0"><div style="font-size: 12px; font-weight: 600">JAN</div><div style="font-size: 20px; font-weight: 700">14</div></div>
+          <div><strong>Wedding anniversary</strong><div style="font-size: 14px; color: #4B5563">Dinner reservation + gift · 2 items watched</div></div>
+        </div>
+        <div style="display: flex; gap: 14px; align-items: flex-start">
+          <div style="width: 52px; flex-shrink: 0; text-align: center; background: #F3F4F6; border-radius: 10px; padding: 6px 0"><div style="font-size: 12px; font-weight: 600">FEB</div><div style="font-size: 20px; font-weight: 700">12</div></div>
+          <div><strong>Family ski trip, Denver</strong><div style="font-size: 14px; color: #4B5563">Flights watched · travel insurance due Feb 1</div></div>
+        </div>
+        <a href="Plans.html" style="font-weight: 600; font-size: 14px">All plans and renewals</a>
+      </section>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+        <h2 style="margin: 0; font-size: 20px">December spend by member · $3,482</h2>
+        <div style="display: flex; gap: 8px">
+          <button style="font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #0F766E; background: #E6F4F1; color: #0F766E; font-weight: 600">Month</button>
+          <button style="font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #374151">Quarter</button>
+          <button style="font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #374151">Year</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: #374151">
+        <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #0F766E"></span> Food</span>
+        <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #2563EB"></span> Travel</span>
+        <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #D97706"></span> Electronics</span>
+        <span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #9CA3AF"></span> Household &amp; other</span>
+      </div>
+      <div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) 70px; gap: 12px 16px; align-items: center; font-size: 14px">
+        <span style="font-weight: 600">Alex</span>
+        <div style="display: flex; height: 20px; border-radius: 4px; overflow: hidden; width: 100%"><div style="width: 22%; background: #0F766E"></div><div style="width: 10%; background: #2563EB"></div><div style="width: 34%; background: #D97706"></div><div style="width: 8%; background: #9CA3AF"></div></div>
+        <span style="text-align: right">$1,412</span>
+        <span style="font-weight: 600">Priya</span>
+        <div style="display: flex; height: 20px; border-radius: 4px; overflow: hidden; width: 100%"><div style="width: 18%; background: #0F766E"></div><div style="width: 20%; background: #2563EB"></div><div style="width: 4%; background: #D97706"></div><div style="width: 12%; background: #9CA3AF"></div></div>
+        <span style="text-align: right">$1,036</span>
+        <span style="font-weight: 600">Maya</span>
+        <div style="display: flex; height: 20px; border-radius: 4px; overflow: hidden; width: 100%"><div style="width: 6%; background: #0F766E"></div><div style="width: 0%; background: #2563EB"></div><div style="width: 9%; background: #D97706"></div><div style="width: 10%; background: #9CA3AF"></div></div>
+        <span style="text-align: right">$468</span>
+        <span style="font-weight: 600">Household</span>
+        <div style="display: flex; height: 20px; border-radius: 4px; overflow: hidden; width: 100%"><div style="width: 16%; background: #0F766E"></div><div style="width: 0%; background: #2563EB"></div><div style="width: 2%; background: #D97706"></div><div style="width: 13%; background: #9CA3AF"></div></div>
+        <span style="text-align: right">$566</span>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

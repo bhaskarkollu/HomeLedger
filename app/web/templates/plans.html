@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Plans & policies · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Plans &amp; policies</h1><a class="btn" href="/watchlist">Watchlist</a></header>
+
+<section class="stack">
+  <div class="section-head" style="margin:0"><h2>Upcoming events</h2></div>
+  {% for e in events %}
+  <article class="card stack">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+      <div class="plan" style="padding:0">
+        <div class="date-tile {{ 'soon' if 0 <= e.days_until <= 14 else '' }}"><div class="m">{{ e.event_date|date('%b') }}</div><div class="d">{{ e.event_date|date('%-d') }}</div></div>
+        <div><strong>{{ e.title }}</strong><div class="sub">{{ e.kind|label }} · {% if e.days_until >= 0 %}in {{ e.days_until }} days{% else %}{{ -e.days_until }} days ago{% endif %}{% if e.budget %} · budget {{ e.budget|money }}{% endif %}{% if e.member_ids %} · for {% for m in e.member_ids %}{{ names.get(m, m) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</div></div>
+      </div>
+      <form method="post" action="/events/{{ e.id }}/delete" onsubmit="return confirm('Delete this event?')"><button class="btn-link small" style="color:var(--critical)">Delete</button></form>
+    </div>
+    {% if e['items'] %}
+    <div class="table-wrap"><table class="data"><tbody>
+      {% for it in e['items'] %}<tr>
+        <td>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener noreferrer">{{ it.title }}</a>{% else %}{{ it.title }}{% endif %}{% if it.store %} <span class="sub">· {{ it.store }}</span>{% endif %}</td>
+        <td class="num">{% if it.current_price %}<strong class="{{ 'drop' if it.target_price and it.current_price <= it.target_price else '' }}">{{ it.current_price|money }}</strong>{% elif it.url %}<span class="sub">checking…</span>{% endif %}{% if it.budget %} <span class="sub">budget {{ it.budget|money }}</span>{% endif %}</td>
+        <td class="num"><form method="post" action="/events/items/{{ it.id }}/delete" class="inline"><button class="btn-link small" aria-label="Remove {{ it.title }}">Remove</button></form></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+    <form method="post" action="/events/{{ e.id }}/items" class="form-grid">
+      <div class="field"><label for="it{{ loop.index }}">Add item</label><input id="it{{ loop.index }}" name="title" required placeholder="Gift or item"></div>
+      <div class="field span-2"><label for="iu{{ loop.index }}">Product link (optional, for price tracking)</label><input id="iu{{ loop.index }}" name="url" type="url" placeholder="https://…"></div>
+      <div class="field"><label for="ib{{ loop.index }}">Budget</label><input id="ib{{ loop.index }}" name="budget" inputmode="decimal"></div>
+      <div class="span-4"><button class="btn btn-sm">Add to list</button></div>
+    </form>
+  </article>
+  {% else %}<p class="empty">No upcoming events.</p>{% endfor %}
+
+  <form method="post" action="/events/new" class="card stack">
+    <strong>New event</strong>
+    <div class="form-grid">
+      <div class="field span-2"><label for="et">Title</label><input id="et" name="title" required placeholder="Maya's birthday"></div>
+      <div class="field"><label for="ek">Type</label><select id="ek" name="kind">{% for k in event_kinds %}<option value="{{ k }}">{{ k|label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="ed">Date</label><input id="ed" name="event_date" type="date" required></div>
+      <div class="field"><label for="eb">Budget</label><input id="eb" name="budget" inputmode="decimal"></div>
+      {% if members %}<fieldset class="field span-2" style="border:0;padding:0;margin:0"><legend class="label">For</legend><div class="chips">{% for m in members %}<label class="chip"><input type="checkbox" name="member_ids" value="{{ m.id }}"> {{ m.name }}</label>{% endfor %}</div></fieldset>{% endif %}
+      <div class="field span-4"><label for="en">Notes</label><input id="en" name="notes"></div>
+    </div>
+    <div><button class="btn btn-primary">Add event</button></div>
+  </form>
+</section>
+
+<section class="card stack">
+  <h2>Insurance &amp; subscriptions</h2>
+  {% if policies %}
+  <div class="table-wrap"><table class="data"><thead><tr><th>Provider</th><th>Type</th><th class="num">Premium</th><th class="num">Per year</th><th>Renews</th><th>Auto-renew</th><th></th></tr></thead>
+    <tbody>{% for p in policies %}<tr>
+      <td><strong>{{ p.provider }}</strong>{% if p.name %}<br><span class="sub">{{ p.name }}</span>{% endif %}</td><td>{{ p.kind|label }}</td>
+      <td class="num">{{ p.premium|money }} <span class="sub">/ {{ p.cycle|label }}</span></td><td class="num">{{ p.annual_cost|money }}</td>
+      <td class="{{ 'due' if 0 <= p.days_left <= 7 else ('drop' if 0 <= p.days_left <= 30 else '') }}">{{ p.expiry_date|date }} · {{ p.days_left }} d</td>
+      <td>{{ 'Yes' if p.auto_renew else 'No' }}</td>
+      <td class="num"><form method="post" action="/policies/{{ p.id }}/delete" class="inline" onsubmit="return confirm('Delete this policy?')"><button class="btn-link small" style="color:var(--critical)">Delete</button></form></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No policies or subscriptions yet.</p>{% endif %}
+  <form method="post" action="/policies/new" class="form-grid">
+    <div class="field"><label for="pk">Type</label><select id="pk" name="kind">{% for k in policy_kinds %}<option value="{{ k }}">{{ k|label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="pp">Provider</label><input id="pp" name="provider" required placeholder="GEICO, Netflix"></div>
+    <div class="field"><label for="pn">Plan name</label><input id="pn" name="name"></div>
+    <div class="field"><label for="pr">Premium</label><input id="pr" name="premium" inputmode="decimal"></div>
+    <div class="field"><label for="pc">Billing</label><select id="pc" name="cycle">{% for c in cycles %}<option value="{{ c }}" {% if c == 'annual' %}selected{% endif %}>{{ c|label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="ps">Start</label><input id="ps" name="start_date" type="date"></div>
+    <div class="field"><label for="pe">Expires / renews</label><input id="pe" name="expiry_date" type="date" required></div>
+    <label class="check"><input type="checkbox" name="auto_renew"> Auto-renews</label>
+    <div class="span-4"><button class="btn btn-primary">Add policy</button></div>
+  </form>
+</section>
+{% endblock %}

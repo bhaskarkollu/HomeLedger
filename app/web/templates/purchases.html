@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Purchases · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Purchases</h1></header>
+
+<section id="add" aria-label="Add a purchase" class="add-grid">
+  <form class="card add-tile primary" method="post" action="/receipts/upload" enctype="multipart/form-data">
+    <strong style="color:var(--accent)">Upload receipt</strong>
+    <span class="sub">Photo or PDF · read on this server</span>
+    <label class="sr-only" for="rfile">Receipt file</label>
+    <input id="rfile" type="file" name="file" accept="image/*,application/pdf" capture="environment" required>
+    <label class="sub" for="rmem">For</label>
+    <select id="rmem" name="member_id" class="input">{% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select>
+    <button class="btn btn-primary btn-sm" type="submit">Upload and read</button>
+  </form>
+  <form class="card add-tile" method="post" action="/receipts/link">
+    <strong>Paste receipt link</strong>
+    <span class="sub">E-receipt or order page</span>
+    <label class="sr-only" for="rurl">Receipt URL</label>
+    <input id="rurl" class="input" name="url" type="url" placeholder="https://…" required>
+    <button class="btn btn-sm" type="submit">Fetch</button>
+  </form>
+  <a class="card add-tile" href="/spend#import" style="text-decoration:none;color:inherit">
+    <strong>Import card statement</strong><span class="sub">CSV or PDF</span></a>
+  <a class="card add-tile" href="/purchases/new" style="text-decoration:none;color:inherit">
+    <strong>Add manually</strong><span class="sub">Store, items, amounts</span></a>
+</section>
+
+{% if receipts %}
+<section class="card">
+  <div class="section-head"><h2>Receipts to review</h2></div>
+  <div class="table-wrap"><table class="data"><tbody>
+  {% for r in receipts %}
+    <tr><td><a href="/receipts/{{ r.id }}"><strong>{{ r.filename or r.url or 'Receipt' }}</strong></a><br><span class="sub">{{ r.created_at|date }}</span></td>
+      <td>{% set st = r.status %}<span class="pill {{ 'pill-ok' if st == 'parsed' else ('pill-bad' if st == 'failed' else 'pill-warn') }}">{{ st|label }}</span></td>
+      <td class="num"><a class="btn btn-sm" href="/receipts/{{ r.id }}">Review</a></td></tr>
+  {% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+
+<details class="card" open>
+  <summary><h2>Return window · {{ returns|length }} open</h2><span class="sub">Soonest deadline first · prices checked automatically</span></summary>
+  {% if returns %}
+  <div class="table-wrap" style="margin-top:12px"><table class="data">
+    <thead><tr><th>Item</th><th>For</th><th class="num">Paid</th><th class="num">Price now</th><th>Return by</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for p in returns %}
+      {% set t = p.tracked[0] if p.tracked else None %}
+      <tr class="{{ 'hl' if p.price_drop > 0 else '' }}" id="ret-{{ p.id }}">
+        <td><a href="/purchases/{{ p.id }}"><strong>{{ p['items'][0].name if p['items'] else p.store }}</strong></a>{% if p['items']|length > 1 %} <span class="sub">+{{ p['items']|length - 1 }} more</span>{% endif %}<br><span class="sub">{{ p.store }}</span></td>
+        <td>{{ names.get(p.owner_member_id, '—') }}</td>
+        <td class="num">{{ (t.baseline_price if t and t.baseline_price else p.paid)|money }}</td>
+        <td class="num">{% if t and t.current_price %}<span class="{{ 'drop' if p.price_drop > 0 else '' }}">{{ t.current_price|money }}{% if p.price_drop > 0 %} ↓{{ p.price_drop|money }}{% endif %}</span>{% elif p.tracked %}<span class="sub">checking…</span>{% else %}<span class="sub">not tracked</span>{% endif %}</td>
+        <td class="{{ 'due' if p.days_left <= 3 else '' }}">{{ p.return_by|short }} · {{ p.days_left }} d</td>
+        <td><form method="post" action="/purchases/{{ p.id }}/kept" hx-post="/purchases/{{ p.id }}/kept" hx-target="#ret-{{ p.id }}" hx-swap="outerHTML" class="inline">
+          <input type="hidden" name="kept" value="true"><button class="btn-link">{{ 'Price adjust / return' if p.price_drop > 0 else 'Mark kept' }}</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="empty">No open return windows.</p>{% endif %}
+</details>
+
+<section class="card stack">
+  <div class="section-head" style="margin:0">
+    <h2>History · {{ total }}</h2>
+    <form method="get" class="btn-row" role="search">
+      <label class="sr-only" for="fm">Member</label>
+      <select id="fm" name="member" class="input" style="width:auto"><option value="">All members</option>{% for m in members %}{% set v = m.id or 'me' %}<option value="{{ v }}" {% if f.member == v %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select>
+      <label class="sr-only" for="fc">Category</label>
+      <select id="fc" name="category" class="input" style="width:auto"><option value="">All categories</option>{% for c in categories %}<option value="{{ c }}" {% if f.category == c %}selected{% endif %}>{{ c|label }}</option>{% endfor %}</select>
+      <label class="sr-only" for="fs">Store</label>
+      <input id="fs" name="store" class="input" style="width:160px" placeholder="Store" value="{{ f.store }}">
+      <button class="btn btn-sm" type="submit">Filter</button>
+    </form>
+  </div>
+  {% if items %}
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>Date</th><th>Store</th><th>Category</th><th>For</th><th>Paid with</th><th class="num">Total</th></tr></thead>
+    <tbody>{% for p in items %}
+      <tr><td>{{ p.purchased_at|short }}</td>
+        <td><a href="/purchases/{{ p.id }}"><strong>{{ p.store }}</strong></a> <span class="sub">· {% if p.kind == 'food' %}{{ p.food_items|length }} dish{{ 'es' if p.food_items|length != 1 }}{% else %}{{ p['items']|length }} item{{ 's' if p['items']|length != 1 }}{% endif %}</span>{% if 'totals_mismatch' in (p.flags or []) %} <span class="pill pill-warn">check totals</span>{% endif %}</td>
+        <td>{{ p.category|label }}</td><td>{{ names.get(p.owner_member_id, '—') }}</td>
+        <td>{{ p.payment_mode|label }}{% if p.card_last4 %} ··{{ p.card_last4 }}{% endif %}</td>
+        <td class="num">{{ p.paid|money }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% if pages > 1 %}<nav class="btn-row" aria-label="Pages">{% if page > 1 %}<a class="btn btn-sm" href="?page={{ page - 1 }}&member={{ f.member }}&category={{ f.category }}&store={{ f.store }}">Previous</a>{% endif %}<span class="sub">Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a class="btn btn-sm" href="?page={{ page + 1 }}&member={{ f.member }}&category={{ f.category }}&store={{ f.store }}">Next</a>{% endif %}</nav>{% endif %}
+  {% else %}<p class="empty">No purchases yet. Upload a receipt or add one manually.</p>{% endif %}
+</section>
+{% endblock %}

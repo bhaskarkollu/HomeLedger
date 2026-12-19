@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>HomeLedger is running</h1>
+    <p class="muted">Phase 1 · Foundation. Features arrive phase by phase; this page becomes the dashboard in Phase 6.</p>
+  </div>
+</header>
+
+<section class="grid-3" aria-label="Quick links">
+  <a class="card link-card" href="/docs">
+    <strong>Swagger UI</strong>
+    <span class="muted small">Interactive API docs at /docs</span>
+  </a>
+  <a class="card link-card" href="/api/v1/meta/routes">
+    <strong>Route list</strong>
+    <span class="muted small">JSON catalogue at /api/v1/meta/routes</span>
+  </a>
+  <a class="card link-card" href="/redoc">
+    <strong>ReDoc</strong>
+    <span class="muted small">Reference docs at /redoc</span>
+  </a>
+</section>
+
+<section class="card" aria-labelledby="status-title">
+  <h2 id="status-title">System status</h2>
+  <div id="status" hx-get="/ui/partials/status" hx-trigger="load, every 15s" hx-swap="innerHTML" aria-live="polite">
+    <p class="muted">Checking services…</p>
+  </div>
+</section>
+{% endblock %}

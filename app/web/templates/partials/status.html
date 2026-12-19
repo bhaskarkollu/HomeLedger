@@ -1,0 +1,17 @@
+<p class="status-line">
+  Overall: <strong class="{{ 'ok' if health.status == 'ok' else 'bad' }}">{{ health.status }}</strong>
+  <span class="muted small">· v{{ health.version }}</span>
+</p>
+<ul class="status-list">
+  {% for dep in health.dependencies %}
+  <li>
+    <span class="dot {{ 'dot-ok' if dep.ok else 'dot-bad' }}" aria-hidden="true"></span>
+    <span class="dep-name">{{ dep.name }}</span>
+    {% if dep.ok %}
+      <span class="muted small">{{ dep.latency_ms }} ms</span>
+    {% else %}
+      <span class="bad small">unreachable ({{ dep.error }})</span>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

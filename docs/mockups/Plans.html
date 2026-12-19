@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plans and watchlist</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0F766E}a:hover{color:#115E59}
+h1,h2{font-family:'Space Grotesk',sans-serif}
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<div style="width: 390px; min-height: 1200px; box-sizing: border-box; background: #F6F7F9; font-family: Inter, sans-serif; color: #111827; display: flex; flex-direction: column">
+  <div style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-size: 24px">Plans</h1>
+    <div role="tablist" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #E5E7EB; border-radius: 10px; padding: 4px; font-size: 14px">
+      <button role="tab" aria-selected="true" style="font: inherit; font-weight: 600; height: 40px; border: 0; border-radius: 8px; background: #FFFFFF; color: #111827">Events</button>
+      <button role="tab" aria-selected="false" style="font: inherit; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #374151">Watchlist</button>
+      <button role="tab" aria-selected="false" style="font: inherit; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #374151">Renewals</button>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+        <div><strong style="font-size: 16px">Maya's 10th birthday</strong><div style="font-size: 13px; color: #4B5563">Sat, Dec 28 · 12 days · order by Dec 22</div></div>
+        <span style="font-size: 12px; background: #FEF3C7; color: #92400E; padding: 4px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap">3 items</span>
+      </div>
+      <div style="display: flex; flex-direction: column; font-size: 14px">
+        <div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #F3F4F6"><span>LEGO Botanicals · Amazon</span><span><strong style="color: #0F766E">$39.99</strong> <s style="color: #6B7280">$59.99</s></span></div>
+        <div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #F3F4F6"><span>Art easel · Target</span><span>$64.00</span></div>
+        <div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid #F3F4F6"><span>Party supplies · Party City</span><span>$45 budget</span></div>
+      </div>
+      <button style="font: inherit; font-weight: 600; height: 44px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; color: #111827">+ Add item to watch</button>
+    </section>
+
+    <h2 style="margin: 8px 0 0; font-size: 18px">Watchlist</h2>
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><strong>iPad Air 11" M3</strong><div style="font-size: 13px; color: #4B5563">Best Buy, Costco · target $499</div></div><span style="font-size: 12px; background: #E6F4F1; color: #0F766E; padding: 6px 10px; border-radius: 999px; font-weight: 700">BUY NOW</span></div>
+      <svg role="img" aria-label="Price over 90 days, now $499 at its low" width="100%" height="56" viewBox="0 0 350 56" preserveAspectRatio="none" style="display: block"><polyline fill="none" stroke="#0F766E" stroke-width="2" points="0,14 40,12 80,16 120,14 160,22 200,20 240,30 280,34 320,46 350,48"/><circle cx="350" cy="48" r="3" fill="#0F766E"/></svg>
+      <div style="font-size: 13px; color: #374151">Now <strong>$499</strong> · 90-day low · was $599</div>
+    </section>
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><div><strong>Patagonia Nano Puff</strong><div style="font-size: 13px; color: #4B5563">REI, Patagonia · for Priya</div></div><span style="font-size: 12px; background: #FEF3C7; color: #92400E; padding: 6px 10px; border-radius: 999px; font-weight: 700">WAIT</span></div>
+      <svg role="img" aria-label="Price over 90 days, trending down" width="100%" height="56" viewBox="0 0 350 56" preserveAspectRatio="none" style="display: block"><polyline fill="none" stroke="#B45309" stroke-width="2" points="0,10 40,10 80,12 120,10 160,14 200,18 240,18 280,24 320,26 350,30"/><circle cx="350" cy="30" r="3" fill="#B45309"/></svg>
+      <div style="font-size: 13px; color: #374151">Now <strong>$199</strong> · falling 14 days · REI sale usually early Jan</div>
+    </section>
+
+    <h2 style="margin: 8px 0 0; font-size: 18px">Renewals</h2>
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 4px 16px; font-size: 14px">
+      <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #F3F4F6"><span>Auto · GEICO</span><span style="color: #B45309; font-weight: 600">Jan 9</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #F3F4F6"><span>Travel · Allianz</span><span>Feb 1</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #F3F4F6"><span>Netflix Premium</span><span>Monthly · Dec 30</span></div>
+      <div style="display: flex; justify-content: space-between; padding: 12px 0"><span>Home · State Farm</span><span>Apr 15</span></div>
+    </section>
+  </div>
+  <div style="flex-grow: 1"></div>
+  <nav aria-label="Main" style="background: #FFFFFF; border-top: 1px solid #E5E7EB; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); font-size: 12px; text-align: center">
+    <a href="DashboardPhone.html" style="padding: 14px 0; text-decoration: none; color: #374151">Home</a>
+    <a href="Purchases.html" style="padding: 14px 0; text-decoration: none; color: #374151">Purchases</a>
+    <a href="ReceiptReview.html" aria-label="Add receipt" style="padding: 6px 0; text-decoration: none"><span style="display: inline-flex; width: 44px; height: 44px; border-radius: 22px; background: #0F766E; color: #FFFFFF; font-size: 24px; align-items: center; justify-content: center">+</span></a>
+    <a href="#" style="padding: 14px 0; text-decoration: none; color: #0F766E; font-weight: 600">Plans</a>
+    <a href="#" style="padding: 14px 0; text-decoration: none; color: #374151">More</a>
+  </nav>
+</div>
+</body>
+</html>

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Setup · {{ steps[step] }} · HomeLedger{% endblock %}
+{% block content %}
+{% set addr = doc.address or {} %}
+{% set shop = doc.shopping_prefs or {} %}
+{% set travel = doc.travel_prefs or {} %}
+<div class="stack" style="max-width:760px">
+  <div class="stack" style="gap:8px">
+    <span class="sub"><strong>Step {{ step }} of 5 · {{ steps[step] }}</strong></span>
+    <div class="progress" aria-hidden="true">{% for i in range(1, 6) %}<span class="{{ 'on' if i <= step else '' }}"></span>{% endfor %}</div>
+    <nav class="sub" aria-label="Setup steps">{% for i, name in steps.items() %}<a href="/onboarding/{{ i }}"{% if i == step %} aria-current="step" style="font-weight:700"{% endif %}>{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</nav>
+  </div>
+
+  {% if step == 1 %}
+  <h1>About you</h1>
+  <form method="post" class="card stack">
+    <div class="form-grid">
+      <div class="field span-2"><label for="name">Full name</label><input id="name" name="name" required value="{{ doc.name or '' }}"></div>
+      <div class="field"><label for="dob">Date of birth</label><input id="dob" name="dob" type="date" value="{{ doc.dob|date('%Y-%m-%d') if doc.dob else '' }}"></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="{{ doc.phone or '' }}" autocomplete="tel"></div>
+      <div class="field span-2"><label for="employer">Employer</label><input id="employer" name="employer" value="{{ doc.employer or '' }}"></div>
+      <div class="field span-2"><label for="profession">Profession</label><input id="profession" name="profession" value="{{ doc.profession or '' }}"></div>
+      <div class="field span-4"><label for="addr_line1">Street address</label><input id="addr_line1" name="addr_line1" value="{{ addr.line1 or '' }}" autocomplete="address-line1"></div>
+      <div class="field"><label for="addr_city">City</label><input id="addr_city" name="addr_city" value="{{ addr.city or '' }}" autocomplete="address-level2"></div>
+      <div class="field"><label for="addr_state">State</label><input id="addr_state" name="addr_state" value="{{ addr.state or '' }}" autocomplete="address-level1"></div>
+      <div class="field"><label for="addr_postal_code">ZIP</label><input id="addr_postal_code" name="addr_postal_code" value="{{ addr.postal_code or '' }}" autocomplete="postal-code"></div>
+      <div class="field"><label for="addr_country">Country</label><input id="addr_country" name="addr_country" value="{{ addr.country or 'US' }}" autocomplete="country"></div>
+    </div>
+    <div class="btn-row"><button class="btn btn-primary" type="submit">Next</button></div>
+  </form>
+
+  {% elif step == 2 %}
+  <h1>What do you enjoy?</h1>
+  <p class="muted">We use this to pick deals for you.</p>
+  <form method="post" class="card stack">
+    <fieldset style="border:0;padding:0;margin:0" class="stack">
+      <legend class="label">Hobbies</legend>
+      <div class="chips">
+        {% for h in hobbies %}<label class="chip"><input type="checkbox" name="hobbies" value="{{ h }}" {% if h in (doc.hobbies or []) %}checked{% endif %}> {{ h|label }}</label>{% endfor %}
+      </div>
+    </fieldset>
+    <div class="field"><label for="custom_hobbies">Other hobbies</label><input id="custom_hobbies" name="custom_hobbies" placeholder="e.g. cooking, photography" value="{{ (doc.hobbies or [])|reject('in', hobbies)|join(', ') }}"><span class="hint">Comma separated</span></div>
+    <div class="btn-row"><button class="btn" name="action" value="back">Back</button><button class="btn btn-primary" type="submit">Next</button></div>
+  </form>
+
+  {% elif step == 3 %}
+  <h1>Where do you shop?</h1>
+  <form method="post" class="card stack">
+    <div class="field"><label for="hs">Household stores</label><input id="hs" name="household_stores" value="{{ shop.household_stores|joinlist }}" placeholder="Costco, Target, Kroger"><span class="hint">Comma separated</span></div>
+    <div class="field"><label for="ab">Clothing and apparel brands</label><input id="ab" name="apparel_brands" value="{{ shop.apparel_brands|joinlist }}" placeholder="Nike, Old Navy, Patagonia"></div>
+    <div class="field"><label for="os">Other stores</label><input id="os" name="other_stores" value="{{ shop.other_stores|joinlist }}" placeholder="Best Buy, Amazon, REI"></div>
+    <div class="btn-row"><button class="btn" name="action" value="back">Back</button><button class="btn btn-primary" type="submit">Next</button></div>
+  </form>
+
+  {% elif step == 4 %}
+  <h1>How do you travel?</h1>
+  <form method="post" class="card stack">
+    <div class="field"><label for="al">Airlines</label><input id="al" name="airlines" value="{{ travel.airlines|joinlist }}" placeholder="Delta, United"></div>
+    <div class="field"><label for="pl">Places you like or plan to visit</label><input id="pl" name="places" value="{{ travel.places|joinlist }}" placeholder="Denver, Orlando"></div>
+    <div class="field"><label for="co">Countries</label><input id="co" name="countries" value="{{ travel.countries|joinlist }}" placeholder="Japan, Italy"></div>
+    <fieldset style="border:0;padding:0;margin:0" class="stack">
+      <legend class="label">Vacation style</legend>
+      <div class="chips">{% for v in vacation_styles %}<label class="chip"><input type="checkbox" name="vacation_styles" value="{{ v }}" {% if v in (travel.vacation_styles or []) %}checked{% endif %}> {{ v|label }}</label>{% endfor %}</div>
+    </fieldset>
+    <div class="btn-row"><button class="btn" name="action" value="back">Back</button><button class="btn btn-primary" type="submit">Next</button></div>
+  </form>
+
+  {% else %}
+  <h1>Who's in your household?</h1>
+  <p class="muted">Purchases, deals and events can be tagged to each person.</p>
+  {% for m in doc.family or [] %}
+  <div class="card" style="display:flex;justify-content:space-between;gap:12px;align-items:center">
+    <div><strong>{{ m.name }}</strong><div class="sub">@{{ m.username }} · {{ m.relationship|label }}{% if m.dob %} · born {{ m.dob|date }}{% endif %} · {{ 'same address' if m.address_same_as_owner else 'own address' }}</div></div>
+    {% if m.linked_user_id %}<span class="pill pill-ok">Linked</span>{% elif m.invited_at %}<span class="pill pill-muted">Invited</span>{% endif %}
+  </div>
+  {% endfor %}
+  {% include "partials/member_form.html" %}
+  <form method="post" class="btn-row"><button class="btn" name="action" value="back">Back</button><button class="btn btn-primary" type="submit">Finish setup</button></form>
+  {% endif %}
+</div>
+{% endblock %}

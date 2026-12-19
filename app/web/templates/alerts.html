@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Alerts · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Alerts</h1></header>
+<section class="stack">
+{% for a in alerts %}
+  <div class="card alert-card" id="alert-{{ a.id }}">
+    <span class="eyebrow {{ a.kind }}">{{ a.kind|label }} · {{ a.due_at|date }}</span>
+    <strong>{{ a.title }}</strong><span class="sub">{{ a.body }}</span>
+    <div class="btn-row">{% if a.link %}<a class="btn btn-sm" href="{{ a.link }}">Open</a>{% endif %}
+      <form method="post" action="/alerts/{{ a.id }}/dismiss" hx-post="/alerts/{{ a.id }}/dismiss" hx-target="#alert-{{ a.id }}" hx-swap="outerHTML" class="inline"><button class="btn-link small">Dismiss</button></form></div>
+  </div>
+{% else %}<p class="empty">You're all caught up.</p>{% endfor %}
+</section>
+{% endblock %}

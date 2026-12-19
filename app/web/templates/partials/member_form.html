@@ -1,0 +1,21 @@
+<form method="post" action="/family/add" class="card stack" style="border:2px solid var(--accent)">
+  <input type="hidden" name="next" value="{{ request.url.path }}">
+  <strong>Add a family member</strong>
+  <div class="form-grid">
+    <div class="field span-2"><label for="m_name">Name</label><input id="m_name" name="name" required></div>
+    <div class="field"><label for="m_user">Username</label><input id="m_user" name="username" placeholder="optional"></div>
+    <div class="field"><label for="m_dob">Date of birth</label><input id="m_dob" name="dob" type="date"></div>
+    <div class="field"><label for="m_rel">Relationship</label><select id="m_rel" name="relationship">{% for r in relationships %}<option value="{{ r }}">{{ r|label }}</option>{% endfor %}</select></div>
+    <div class="field span-2"><label for="m_int">Interests</label><input id="m_int" name="interests" placeholder="lego, art, soccer"></div>
+    <fieldset class="field" style="border:0;padding:0;margin:0">
+      <legend class="label">Address</legend>
+      <label class="check"><input type="radio" name="address_same_as_owner" value="true" checked> Same as mine</label>
+      <label class="check"><input type="radio" name="address_same_as_owner" value="false"> Different</label>
+    </fieldset>
+    <div class="field span-2"><label for="m_a1">Street (if different)</label><input id="m_a1" name="addr_line1"></div>
+    <div class="field"><label for="m_city">City</label><input id="m_city" name="addr_city"></div>
+    <div class="field"><label for="m_state">State</label><input id="m_state" name="addr_state"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="invite"> Create a link so they can register as their own user</label>
+  <div><button class="btn" type="submit">Save member</button></div>
+</form>

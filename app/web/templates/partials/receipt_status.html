@@ -1,0 +1,4 @@
+<div aria-live="polite">
+  <strong>{% if r.status == 'fetching' %}Fetching the receipt page…{% elif r.status == 'processing' %}Reading your receipt…{% else %}Queued for reading…{% endif %}</strong>
+  <p class="sub">This usually takes under 30 seconds. The page updates by itself.</p>
+</div>

@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: hl, POSTGRES_PASSWORD: hl, POSTGRES_DB: homeledger_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hl" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      TEST_POSTGRES_DSN: postgresql+asyncpg://hl:hl@localhost:5432/homeledger_test
+      TEST_REDIS_URL: redis://localhost:6379/14
+      TEST_CRAWL_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q --cov=app --cov-report=term-missing
+      - name: Crawler sandbox tests
+        working-directory: crawler_sandbox
+        run: pip install -r requirements.txt pytest && python -m pytest -q -p no:cacheprovider test_extract.py
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot the full stack and check readiness
+        run: |
+          echo "SANDBOX_PLAYWRIGHT_CONTEXTS=0" >> .env.example
+          python3 scripts/setup.py
+      - name: Smoke test as the seeded test user
+        run: |
+          curl -fsS -X POST localhost:8000/api/v1/auth/login -H 'content-type: application/json' \
+            -d '{"login":"test","password":"test"}' | python3 -c "import json,sys; t=json.load(sys.stdin)['access_token']; print(t[:12])"
+      - if: failure()
+        run: docker compose logs --tail=200

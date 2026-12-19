@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · HomeLedger{% endblock %}
+{% block content %}
+{% set n = d.alert_count %}
+<header class="page-head">
+  <div>
+    <h1>Hi {{ user.name.split()[0] }}{% if n %}, {{ n }} thing{{ 's' if n != 1 }} need{{ '' if n != 1 else 's' }} you{% endif %}</h1>
+    <p class="muted">{{ today()|date('%A, %b %-d') }} · household of {{ (user.doc.family|length) + 1 }}</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn" href="/spend#import">Import statement</a>
+    <a class="btn btn-primary" href="/purchases#add">+ Add receipt</a>
+  </div>
+</header>
+{% if user.onboarding_step < 6 and not user.is_admin %}
+  <div class="flash flash-ok">Finish setting up your profile so deals can match your interests. <a href="/onboarding">Continue setup</a></div>
+{% endif %}
+
+{% if d.alerts %}
+<section aria-label="Alerts" class="alerts-strip">
+  {% for a in d.alerts[:3] %}
+  <div class="card alert-card" id="alert-{{ a.id }}">
+    <span class="eyebrow {{ a.kind }}">{{ a.kind|label }}</span>
+    <strong>{{ a.title }}</strong>
+    <span class="sub">{{ a.body }}</span>
+    <div class="btn-row">
+      {% if a.link %}<a href="{{ a.link }}" class="small" style="font-weight:600">Open</a>{% endif %}
+      <form method="post" action="/alerts/{{ a.id }}/dismiss" hx-post="/alerts/{{ a.id }}/dismiss" hx-target="#alert-{{ a.id }}" hx-swap="outerHTML" class="inline">
+        <button class="btn-link small" style="color:var(--muted)">Dismiss</button></form>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="kpis" aria-label="Summary">
+  <div class="card kpi"><span class="sub">Spend this {{ d.spend.period }}</span><strong>{{ d.spend.total|money }}</strong></div>
+  <div class="card kpi"><span class="sub">Open return windows</span><strong>{{ d.returns_count }}</strong></div>
+  <div class="card kpi"><span class="sub">Price drops found</span><strong class="drop">{{ d.price_drop_total|money }}</strong></div>
+  <div class="card kpi"><span class="sub">Renewals in 45 days</span><strong>{{ d.renewals|length }}</strong></div>
+</section>
+
+<div class="two-col">
+  <section class="card main">
+    <div class="section-head"><h2>Deals for you</h2><span class="sub">Soonest expiry first · matched to interests and plans</span></div>
+    {% if d.deals %}
+    <div class="table-wrap"><table class="data deals">
+      <thead><tr><th>Deal</th><th class="why">Why</th><th class="num">Price</th><th>Ends</th></tr></thead>
+      <tbody>
+      {% for x in d.deals %}
+        <tr><td><strong>{% if x.url %}<a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.title }}</a>{% else %}{{ x.title }}{% endif %}</strong><br><span class="sub">{{ x.retailer or (x.url|host) }}</span><span class="sub why-inline"><br>{{ x.reason }}</span></td>
+            <td class="why">{{ x.reason }}{% if x.member_id %}<br><span class="sub">for {{ names.get(x.member_id, '') }}</span>{% endif %}</td>
+            <td class="num">{{ x.price|money }}{% if x.list_price and x.list_price > x.price %} <s class="sub">{{ x.list_price|money }}</s>{% endif %}</td>
+            <td>{% if x.expires_at %}<span class="{{ 'due' if (x.expires_at|days) in ('today', 'tomorrow') else '' }}">{{ x.expires_at|short }}</span>{% else %}<span class="sub">watching</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% else %}
+      <p class="empty">No matching deals yet. Add items to your <a href="/watchlist">watchlist</a> or an event's purchase list, and an admin can add deal feeds.</p>
+    {% endif %}
+  </section>
+
+  <section class="card side">
+    <div class="section-head"><h2>Upcoming plans</h2><a href="/plans" class="small">All plans</a></div>
+    {% for e in d.events[:4] %}
+    <div class="plan">
+      <div class="date-tile {{ 'soon' if e.days_until <= 14 else '' }}"><div class="m">{{ e.event_date|date('%b') }}</div><div class="d">{{ e.event_date|date('%-d') }}</div></div>
+      <div><strong>{{ e.title }}</strong><div class="sub">{{ e['items']|length }} item{{ 's' if e['items']|length != 1 }} on the list · in {{ e.days_until }} days</div></div>
+    </div>
+    {% endfor %}
+    {% for p in d.renewals[:3] %}
+    <div class="plan">
+      <div class="date-tile"><div class="m">{{ p.expiry_date|date('%b') }}</div><div class="d">{{ p.expiry_date|date('%-d') }}</div></div>
+      <div><strong>{{ p.provider }} {{ p.kind|label }}</strong><div class="sub">Renews in {{ p.days_left }} days{% if p.premium %} · {{ p.premium|money }} / {{ p.cycle|label|lower }}{% endif %}</div></div>
+    </div>
+    {% endfor %}
+    {% if not d.events and not d.renewals %}<p class="empty">Nothing in the next 60 days. <a href="/plans">Add an event or policy</a>.</p>{% endif %}
+  </section>
+</div>
+
+{% if d.returns %}
+<details class="card" open>
+  <summary><h2>Return windows · {{ d.returns_count }} open</h2><a href="/purchases" class="small">Manage</a></summary>
+  <div class="table-wrap" style="margin-top:12px"><table class="data">
+    <thead><tr><th>Item</th><th class="num">Paid</th><th>Price drop</th><th>Return by</th></tr></thead>
+    <tbody>{% for p in d.returns[:6] %}
+      <tr class="{{ 'hl' if p.price_drop > 0 else '' }}"><td><a href="/purchases/{{ p.id }}"><strong>{{ (p['items'][0].name if p['items'] else p.store) }}</strong></a><br><span class="sub">{{ p.store }}</span></td>
+        <td class="num">{{ p.paid|money }}</td>
+        <td>{% if p.price_drop > 0 %}<span class="drop">−{{ p.price_drop|money }}</span>{% else %}<span class="sub">—</span>{% endif %}</td>
+        <td class="{{ 'due' if p.days_left <= 3 else '' }}">{{ p.return_by|short }} · {{ p.days_left }} d</td></tr>
+    {% endfor %}</tbody></table></div>
+</details>
+{% endif %}
+
+<section class="card stack">
+  <div class="section-head" style="margin:0">
+    <h2>Spend by member · {{ d.spend.total|money }}</h2>
+    <nav class="seg-tabs" aria-label="Period">{% for p in ['month', 'quarter', 'year'] %}<a href="/?period={{ p }}" class="{{ 'on' if d.spend.period == p else '' }}">{{ p|label }}</a>{% endfor %}</nav>
+  </div>
+  <div class="legend"><span><span class="swatch seg-food"></span>Food</span><span><span class="swatch seg-travel"></span>Travel</span><span><span class="swatch seg-electronics"></span>Electronics</span><span><span class="swatch seg-other"></span>Household &amp; other</span></div>
+  {% if d.spend.members %}
+  <div class="bars">
+    {% for m in d.spend.members %}
+      <strong>{{ m.member }}</strong>
+      <div class="bar" role="img" aria-label="{% for s in m.segments %}{{ s.group }} {{ s.amount|money }}{% if not loop.last %}, {% endif %}{% endfor %}">
+        {% for s in m.segments %}{% if s.pct > 0 %}<div class="seg-{{ ['food','travel','electronics','other'][loop.index0] }}" style="width:{{ '%.1f'|format(s.pct) }}%" title="{{ s.group }}: {{ s.amount|money }}"></div>{% endif %}{% endfor %}
+      </div>
+      <span class="num" style="text-align:right">{{ m.total|money }}</span>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">No spend recorded for this period yet.</p>{% endif %}
+</section>
+{% endblock %}

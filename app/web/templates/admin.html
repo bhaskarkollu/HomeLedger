@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Admin · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>Admin</h1><p class="muted">Application configuration and users. Changes apply to everyone.</p></div></header>
+{% if user.doc.must_change_password %}<div class="flash flash-err">You are using the default admin password. <a href="/profile/password">Change it now</a>.</div>{% endif %}
+
+<section class="kpis">
+  <div class="card kpi"><span class="sub">Users</span><strong>{{ stats.users }}</strong></div>
+  <div class="card kpi"><span class="sub">Purchases</span><strong>{{ stats.purchases }}</strong></div>
+  <div class="card kpi"><span class="sub">Tracked items (active)</span><strong>{{ stats.tracked_active }}</strong></div>
+  <div class="card kpi"><span class="sub">Price points</span><strong>{{ stats.price_points }}</strong></div>
+</section>
+
+<section class="card stack">
+  <h2>System status</h2>
+  <div hx-get="/ui/partials/status" hx-trigger="load, every 30s" aria-live="polite"><p class="muted">Checking services…</p></div>
+  <div class="btn-row">
+    {% for t, label in [('dispatch_due', 'Check prices now'), ('ingest_results', 'Ingest crawl results'), ('reminders', 'Send reminders'), ('deal_feeds', 'Refresh deal feeds'), ('reconcile', 'Reconcile ledger')] %}
+    <form method="post" action="/admin/run/{{ t }}" class="inline"><button class="btn btn-sm">{{ label }}</button></form>
+    {% endfor %}
+    <a class="btn btn-sm" href="/docs" target="_blank">Swagger</a>
+  </div>
+</section>
+
+<form method="post" action="/admin/config" class="stack">
+  <section class="card stack"><h2>Returns and categories</h2>
+    <div class="form-grid">
+      <div class="field"><label for="rpd">Default return window (days)</label><input id="rpd" name="return_policy_default_days" type="number" min="0" max="365" value="{{ config.return_policy_default_days }}"></div>
+    </div>
+    <div class="form-grid-2">
+      <div class="field"><label for="rp">Store return policies</label><textarea id="rp" name="return_policies" rows="8">{{ policies_text }}</textarea><span class="hint">One per line: store name = days (matched by substring)</span></div>
+      <div class="field"><label for="mc">Merchant categories</label><textarea id="mc" name="merchant_categories" rows="8">{{ merchants_text }}</textarea><span class="hint">keyword = food | groceries | travel | electronics | apparel | household | utilities | subscriptions | entertainment | other</span></div>
+    </div>
+  </section>
+  <section class="card stack"><h2>Price tracking</h2>
+    <div class="form-grid">
+      {% for k, v in config.crawl.model_dump().items() %}<div class="field"><label for="cr_{{ k }}">{{ k|label }}</label><input id="cr_{{ k }}" name="crawl_{{ k }}" type="number" min="1" value="{{ v }}"></div>{% endfor %}
+      <div class="field"><label for="pda">Price drop: minimum $</label><input id="pda" name="pd_min_abs" type="number" step="0.01" min="0" value="{{ config.price_drop.min_abs }}"></div>
+      <div class="field"><label for="pdp">Price drop: minimum %</label><input id="pdp" name="pd_min_pct" type="number" step="0.1" min="0" value="{{ config.price_drop.min_pct }}"></div>
+    </div>
+    <div class="field"><label for="df">Deal feed pages</label><textarea id="df" name="deal_feeds" rows="4" placeholder="https://store.example.com/deals">{{ feeds_text }}</textarea><span class="hint">One URL per line. The crawler sandbox reads their JSON-LD offers daily; respect each site's terms.</span></div>
+  </section>
+  <section class="card stack"><h2>Reminders</h2>
+    <div class="form-grid">
+      {% for k, v in config.reminders.model_dump().items() %}<div class="field"><label for="rm_{{ k }}">{{ k|label }} (days before)</label><input id="rm_{{ k }}" name="rem_{{ k }}" value="{{ v|join(', ') }}"></div>{% endfor %}
+    </div>
+  </section>
+  <section class="card stack"><h2>Features</h2>
+    {% for k, v in config.flags.model_dump().items() %}<label class="check"><input type="checkbox" name="flag_{{ k }}" {% if v %}checked{% endif %}> {{ k|label }}</label>{% endfor %}
+  </section>
+  <div><button class="btn btn-primary">Save configuration</button></div>
+</form>
+
+<section class="card stack">
+  <h2>Users</h2>
+  <div class="table-wrap"><table class="data">
+    <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Setup</th><th>Last login</th><th>Change</th></tr></thead>
+    <tbody>{% for u in users %}<tr>
+      <td><strong>{{ u.name }}</strong><br><span class="sub">@{{ u.username }} · {{ u.email }} · {{ u.family }} family</span></td>
+      <td>{{ u.role|label }}</td>
+      <td>{% if u.disabled %}<span class="pill pill-bad">Disabled</span>{% else %}<span class="pill pill-ok">Active</span>{% endif %}{% if u.must_change_password %}<br><span class="sub">must change password</span>{% endif %}</td>
+      <td>{{ 'Done' if u.onboarding_step >= 6 else 'Step ' ~ u.onboarding_step }}</td>
+      <td>{{ u.last_login_at|date if u.last_login_at else '—' }}</td>
+      <td><form method="post" action="/admin/users/{{ u.id }}" class="btn-row" style="gap:6px">
+        <label class="sr-only" for="role{{ loop.index }}">Role</label>
+        <select id="role{{ loop.index }}" name="role" class="input" style="width:auto"><option value="user" {% if u.role == 'user' %}selected{% endif %}>User</option><option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Admin</option></select>
+        <label class="sr-only" for="dis{{ loop.index }}">Status</label>
+        <select id="dis{{ loop.index }}" name="disabled" class="input" style="width:auto"><option value="false" {% if not u.disabled %}selected{% endif %}>Active</option><option value="true" {% if u.disabled %}selected{% endif %}>Disabled</option></select>
+        <label class="sr-only" for="pw{{ loop.index }}">Reset password</label>
+        <input id="pw{{ loop.index }}" name="new_password" type="password" class="input" placeholder="Reset password" style="width:150px" autocomplete="new-password">
+        <button class="btn btn-sm">Save</button></form></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

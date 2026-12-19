@@ -1,0 +1,5 @@
+scrapy>=2.13,<3
+scrapy-playwright>=0.0.40
+extruct>=0.17
+redis>=5.0
+pydantic>=2.7,<3

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Spend · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><h1>Spend · {{ spend.total|money }}</h1><p class="muted">{{ spend.start|date }} – {{ spend.end|date }}</p></div>
+  <nav class="seg-tabs" aria-label="Period">{% for p in ['month', 'quarter', 'year'] %}<a href="/spend?period={{ p }}" class="{{ 'on' if period == p else '' }}">{{ p|label }}</a>{% endfor %}</nav>
+</header>
+
+<div class="two-col">
+  <section class="card main stack">
+    <h2>By family member</h2>
+    <div class="legend"><span><span class="swatch seg-food"></span>Food</span><span><span class="swatch seg-travel"></span>Travel</span><span><span class="swatch seg-electronics"></span>Electronics</span><span><span class="swatch seg-other"></span>Household &amp; other</span></div>
+    {% if spend.members %}
+    <div class="bars">{% for m in spend.members %}
+      <strong>{{ m.member }}</strong>
+      <div class="bar" role="img" aria-label="{% for s in m.segments %}{{ s.group }} {{ s.amount|money }}{% if not loop.last %}, {% endif %}{% endfor %}">{% for s in m.segments %}{% if s.pct > 0 %}<div class="seg-{{ ['food','travel','electronics','other'][loop.index0] }}" style="width:{{ '%.1f'|format(s.pct) }}%" title="{{ s.group }}: {{ s.amount|money }}"></div>{% endif %}{% endfor %}</div>
+      <span style="text-align:right">{{ m.total|money }}</span>
+    {% endfor %}</div>
+    {% else %}<p class="empty">Nothing recorded for this period.</p>{% endif %}
+  </section>
+  <section class="card side">
+    <h2>By category</h2>
+    <table class="data"><tbody>{% for cat, amt in spend.categories %}<tr><td>{{ cat|label }}</td><td class="num">{{ amt|money }}</td></tr>{% else %}<tr><td class="empty">No data</td></tr>{% endfor %}</tbody></table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>By card</h2>
+  {% if cards %}
+  <div class="table-wrap"><table class="data"><thead><tr><th>Card</th><th>Category</th><th class="num">Lines</th><th class="num">Total</th></tr></thead>
+    <tbody>{% for c in cards %}<tr><td>{{ '··' ~ c.card if c.card != 'other' else 'Cash / other' }}</td><td>{{ c.category|label }}</td><td class="num">{{ c.lines }}</td><td class="num">{{ c.total|money }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="empty">No card spend yet.</p>{% endif %}
+</section>
+
+<section id="import" class="card stack">
+  <h2>Import a card statement</h2>
+  <form method="post" action="/statements/upload" enctype="multipart/form-data" class="form-grid">
+    <div class="field span-2"><label for="sf">Statement file (CSV or PDF)</label><input id="sf" type="file" name="file" accept=".csv,text/csv,application/pdf" required></div>
+    <div class="field"><label for="nick">Card nickname</label><input id="nick" name="nickname" placeholder="Amex Gold"></div>
+    <div class="field"><label for="l4">Card last 4</label><input id="l4" name="card_last4" inputmode="numeric" maxlength="4" pattern="\d{4}"></div>
+    <div class="span-4"><button class="btn btn-primary" type="submit">Import</button> <span class="sub">Duplicates are skipped; transactions that match a saved receipt are not counted twice.</span></div>
+  </form>
+  {% if statements %}
+  <div class="table-wrap"><table class="data"><thead><tr><th>File</th><th>Card</th><th>Period</th><th class="num">Transactions</th><th>Status</th></tr></thead>
+    <tbody>{% for s in statements %}<tr><td>{{ s.filename }}<br><span class="sub">{{ s.imported_at|date }}</span></td><td>{{ s.nickname or s.issuer or '' }}{% if s.card_last4 %} ··{{ s.card_last4 }}{% endif %}</td><td>{% if s.period_start %}{{ s.period_start|short }} – {{ s.period_end|short }}{% endif %}</td><td class="num">{{ s.txn_count }}</td>
+      <td><span class="pill {{ 'pill-ok' if s.status == 'imported' else ('pill-bad' if s.status == 'failed' else 'pill-warn') }}">{{ s.status|label }}</span>{% if s.error %}<br><span class="sub">{{ s.error }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% endif %}
+</section>
+
+{% if txns %}
+<section class="card">
+  <h2>Recent card transactions</h2>
+  <div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Merchant</th><th>Card</th><th class="num">Amount</th><th>Category</th></tr></thead>
+    <tbody>{% for t in txns %}<tr><td>{{ t.txn_date|short }}</td><td>{{ t.merchant }}{% if t.matched_purchase_id %} <a class="pill pill-ok" href="/purchases/{{ t.matched_purchase_id }}">matched receipt</a>{% endif %}</td><td>{{ '··' ~ t.card_last4 if t.card_last4 else '' }}</td><td class="num">{{ t.amount|money }}</td>
+      <td><form method="post" action="/statements/txn/{{ t.id }}" class="btn-row" style="gap:6px"><label class="sr-only" for="c{{ loop.index }}">Category</label><select id="c{{ loop.index }}" name="category" class="input" style="width:auto">{% for c in categories %}<option value="{{ c }}" {% if t.category == c %}selected{% endif %}>{{ c|label }}</option>{% endfor %}</select><label class="check small"><input type="checkbox" name="remember" checked> remember</label><button class="btn btn-sm">Save</button></form></td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Family · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head"><h1>Family</h1><a class="btn" href="/profile">My profile</a></header>
+{% if invite_url %}
+<section class="card stack">
+  <strong>Invite link (one use, valid 7 days)</strong>
+  <label class="sr-only" for="inv">Invite link</label>
+  <input id="inv" class="input" readonly value="{{ invite_url }}" onclick="this.select()">
+  <span class="sub">Send this to them yourself. When they register with it, their account links to this member.</span>
+</section>
+{% endif %}
+<div class="grid-cards">
+{% for m in family %}
+  <article class="card stack" style="gap:8px">
+    <div style="display:flex;justify-content:space-between;gap:8px"><strong>{{ m.name }}</strong>
+      {% if m.linked_user_id %}<span class="pill pill-ok">Has account</span>{% elif m.invited_at %}<span class="pill pill-muted">Invited</span>{% endif %}</div>
+    <div class="sub">@{{ m.username }} · {{ m.relationship|label }}{% if m.dob %} · born {{ m.dob|date }}{% endif %}</div>
+    <div class="sub">{{ 'Same address' if m.address_same_as_owner else ((m.address or {}).get('line1', '') ~ ' ' ~ (m.address or {}).get('city', '')) }}</div>
+    {% if m.interests %}<div class="sub">Interests: {{ m.interests|joinlist }}</div>{% endif %}
+    <div class="btn-row">
+      {% if not m.linked_user_id %}<form method="post" action="/family/{{ m.member_id }}/invite" class="inline"><button class="btn btn-sm">Invite to register</button></form>{% endif %}
+      <form method="post" action="/family/{{ m.member_id }}/delete" class="inline" onsubmit="return confirm('Remove {{ m.name }}?')"><button class="btn-link small" style="color:var(--critical)">Remove</button></form>
+    </div>
+  </article>
+{% else %}<p class="empty">No family members yet.</p>{% endfor %}
+</div>
+{% include "partials/member_form.html" %}
+{% endblock %}

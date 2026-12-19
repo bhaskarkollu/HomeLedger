@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Profile · HomeLedger{% endblock %}
+{% block content %}
+{% set addr = doc.address or {} %}{% set shop = doc.shopping_prefs or {} %}{% set travel = doc.travel_prefs or {} %}
+<header class="page-head"><div><h1>Profile</h1><p class="muted">@{{ doc.username }} · {{ doc.auth.email }}</p></div>
+  <div class="btn-row"><a class="btn" href="/family">Family</a><a class="btn" href="/spend">Spend</a><a class="btn" href="/alerts">Alerts</a><a class="btn" href="/profile/password">Change password</a>
+  <form method="post" action="/logout" class="inline"><button class="btn btn-danger">Log out</button></form></div></header>
+<form method="post" action="/profile" class="stack">
+  <section class="card stack"><h2>About you</h2>
+    <div class="form-grid">
+      <div class="field span-2"><label for="name">Full name</label><input id="name" name="name" required value="{{ doc.name or '' }}"></div>
+      <div class="field"><label for="dob">Date of birth</label><input id="dob" name="dob" type="date" value="{{ doc.dob|date('%Y-%m-%d') if doc.dob else '' }}"></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="{{ doc.phone or '' }}"></div>
+      <div class="field span-2"><label for="employer">Employer</label><input id="employer" name="employer" value="{{ doc.employer or '' }}"></div>
+      <div class="field span-2"><label for="profession">Profession</label><input id="profession" name="profession" value="{{ doc.profession or '' }}"></div>
+      <div class="field span-4"><label for="a1">Street address</label><input id="a1" name="addr_line1" value="{{ addr.line1 or '' }}"></div>
+      <div class="field"><label for="ac">City</label><input id="ac" name="addr_city" value="{{ addr.city or '' }}"></div>
+      <div class="field"><label for="as">State</label><input id="as" name="addr_state" value="{{ addr.state or '' }}"></div>
+      <div class="field"><label for="az">ZIP</label><input id="az" name="addr_postal_code" value="{{ addr.postal_code or '' }}"></div>
+      <div class="field"><label for="ay">Country</label><input id="ay" name="addr_country" value="{{ addr.country or 'US' }}"></div>
+    </div></section>
+  <section class="card stack"><h2>Hobbies</h2>
+    <div class="chips">{% for h in hobbies %}<label class="chip"><input type="checkbox" name="hobbies" value="{{ h }}" {% if h in (doc.hobbies or []) %}checked{% endif %}> {{ h|label }}</label>{% endfor %}</div>
+    <div class="field"><label for="ch">Other hobbies</label><input id="ch" name="custom_hobbies" value="{{ (doc.hobbies or [])|reject('in', hobbies)|join(', ') }}"></div></section>
+  <section class="card stack"><h2>Shopping</h2>
+    <div class="field"><label for="hs">Household stores</label><input id="hs" name="household_stores" value="{{ shop.household_stores|joinlist }}"></div>
+    <div class="field"><label for="ab">Apparel brands</label><input id="ab" name="apparel_brands" value="{{ shop.apparel_brands|joinlist }}"></div>
+    <div class="field"><label for="os">Other stores</label><input id="os" name="other_stores" value="{{ shop.other_stores|joinlist }}"></div></section>
+  <section class="card stack"><h2>Travel</h2>
+    <div class="form-grid-2">
+      <div class="field"><label for="al">Airlines</label><input id="al" name="airlines" value="{{ travel.airlines|joinlist }}"></div>
+      <div class="field"><label for="pl">Places</label><input id="pl" name="places" value="{{ travel.places|joinlist }}"></div>
+      <div class="field"><label for="co">Countries</label><input id="co" name="countries" value="{{ travel.countries|joinlist }}"></div>
+    </div>
+    <div class="chips">{% for v in vacation_styles %}<label class="chip"><input type="checkbox" name="vacation_styles" value="{{ v }}" {% if v in (travel.vacation_styles or []) %}checked{% endif %}> {{ v|label }}</label>{% endfor %}</div></section>
+  <div><button class="btn btn-primary">Save profile</button></div>
+</form>
+{% endblock %}
