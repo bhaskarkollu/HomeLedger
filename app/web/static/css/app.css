@@ -255,3 +255,26 @@ details.card[open] > summary::after { content: "▴"; }
   table.deals .why-inline { display: inline; }
   table.data td, table.data th { padding: 10px 6px; }
 }
+
+/* ---- v0.3: incoming payments, totals checks, market offers ---- */
+.row-due td { background: #FEF2F2; }
+.row-due td:first-child { box-shadow: inset 4px 0 0 var(--critical); }
+.due-banner { border-left: 4px solid var(--critical); }
+table.editable .input { padding: 6px 8px; }
+table.editable tr.editing td { background: var(--line-soft); vertical-align: top; }
+.input.invalid { border-color: var(--critical); }
+.check.small { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.checks li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+.checks .ok::before { content: "✓"; color: var(--accent); font-weight: 700; }
+.checks .bad::before { content: "!"; color: var(--warning); font-weight: 700; }
+.offer { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.offer:first-child { border-top: 0; }
+.live-totals { font-size: 13px; color: var(--muted); text-align: right; }
+.live-totals.warn { color: var(--warning); font-weight: 600; }
+td.payer { min-width: 150px; }
+td.row-actions { min-width: 110px; }
+td.row-actions .links { display: flex; gap: 10px; margin-top: 4px; font-size: 13px; }
+td.row-actions .btn-link { padding: 2px 0; font-size: 13px; white-space: nowrap; }
+td.row-actions .btn-link.danger { color: var(--critical); }
+table.editable td { padding-left: 8px; padding-right: 8px; }

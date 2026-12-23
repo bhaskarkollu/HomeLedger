@@ -18,6 +18,7 @@
       <div class="field span-2"><label for="name">Full name</label><input id="name" name="name" required value="{{ doc.name or '' }}"></div>
       <div class="field"><label for="dob">Date of birth</label><input id="dob" name="dob" type="date" value="{{ doc.dob|date('%Y-%m-%d') if doc.dob else '' }}"></div>
       <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="{{ doc.phone or '' }}" autocomplete="tel"></div>
+      {% set tz_value = doc.timezone %}{% include "partials/tz_field.html" %}
       <div class="field span-2"><label for="employer">Employer</label><input id="employer" name="employer" value="{{ doc.employer or '' }}"></div>
       <div class="field span-2"><label for="profession">Profession</label><input id="profession" name="profession" value="{{ doc.profession or '' }}"></div>
       <div class="field span-4"><label for="addr_line1">Street address</label><input id="addr_line1" name="addr_line1" value="{{ addr.line1 or '' }}" autocomplete="address-line1"></div>

@@ -1,0 +1,16 @@
+{# Time zone picker. Times are stored in UTC and shown in this zone. #}
+<div class="field">
+  <label for="timezone">Time zone</label>
+  <input id="timezone" name="timezone" list="tz-list" autocomplete="off" spellcheck="false"
+         value="{{ tz_value or '' }}" placeholder="America/Chicago" data-tz-field>
+  <datalist id="tz-list">{% for z in timezones() %}<option value="{{ z }}">{% endfor %}</datalist>
+  <span class="hint">Dates, reminders and digests follow this zone. <button type="button" class="btn-link" data-tz-detect>Use this device's time zone</button></span>
+</div>
+<script>
+(function () {
+  var f = document.querySelector("[data-tz-field]"), b = document.querySelector("[data-tz-detect]");
+  var dev = ""; try { dev = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  if (f && !f.value && dev) f.value = dev;
+  if (b) b.addEventListener("click", function () { if (dev) f.value = dev; });
+})();
+</script>

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import auth, health, meta, plans, purchases, users
+from app.api.v1 import auth, health, incoming, meta, notifications, plans, purchases, users
 
 api_router = APIRouter(prefix="/api/v1")
 for r in (
@@ -21,5 +21,9 @@ for r in (
     plans.dashboard,
     plans.jobs,
     plans.admin,
+    incoming.router,
+    incoming.inbound,
+    notifications.router,
+    notifications.returns,
 ):
     api_router.include_router(r)

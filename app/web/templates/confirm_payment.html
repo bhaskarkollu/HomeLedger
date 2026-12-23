@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Confirm payment · HomeLedger{% endblock %}
+{% macro body() %}
+<div class="card stack" style="max-width:520px;margin:48px auto">
+  <h1>HomeLedger</h1>
+  {% if error %}
+    <p class="flash flash-err">{{ error }}</p>
+    <a class="btn" href="/payments">Open incoming payments</a>
+  {% elif done %}
+    <p class="flash flash-ok">{% if received %}Thanks, {{ c.kind }} from {{ c.payer }} is marked received on {{ c.received_on|date }}.{% else %}Noted: {{ c.kind }} from {{ c.payer }} hasn't arrived. We'll check again tomorrow.{% endif %}</p>
+    <a class="btn" href="/payments">Open incoming payments</a>
+  {% else %}
+    <h2>{{ c.amount|money }} {{ c.kind }} from {{ c.payer }}</h2>
+    <p class="muted">Expected {{ c.due_date|date }}{% if c.status == 'received' %} · already marked received {{ c.received_on|date }}{% endif %}</p>
+    <form method="post" class="stack">
+      {% if act == 'yes' %}
+        <input type="hidden" name="received" value="yes">
+        <div class="field"><label for="on">Date received</label><input id="on" name="on" type="date" value="{{ today()|date('%Y-%m-%d') }}"></div>
+        <button class="btn btn-primary">Yes, I received it</button>
+      {% else %}
+        <input type="hidden" name="received" value="no">
+        <button class="btn">No, not received yet</button>
+      {% endif %}
+    </form>
+  {% endif %}
+</div>
+{% endmacro %}
+{% block content %}{{ body() }}{% endblock %}
+{% block public %}<main id="main" class="content">{{ body() }}</main>{% endblock %}

@@ -8,8 +8,16 @@ from decimal import Decimal
 
 from app.core.context import Ctx
 from app.core.errors import NotFound
-from app.core.util import as_date, from_mongo, to_mongo, today
-from app.db.mongo import PURCHASES
+from app.core.util import (
+    as_date,
+    from_mongo,
+    local_tz,
+    to_mongo,
+    today,
+    use_timezone,
+    user_timezone,
+)
+from app.db.mongo import PURCHASES, USERS
 from app.services.app_config import get_config
 from app.services.plans import _uuid
 
@@ -21,7 +29,8 @@ ON CONFLICT DO NOTHING
 
 
 def _due(d) -> datetime:
-    return datetime.combine(d, time(9, 0), tzinfo=UTC)
+    """9 am on that local calendar day, stored as the UTC instant."""
+    return datetime.combine(d, time(9, 0), tzinfo=local_tz()).astimezone(UTC)
 
 
 def is_price_drop(paid: Decimal, now: Decimal, min_abs: float, min_pct: float) -> bool:
@@ -38,7 +47,7 @@ async def raise_alert(
     ref_id: str,
     title: str,
     body: str,
-    due: datetime,
+    due: datetime | None,
     link: str | None = None,
 ) -> None:
     await ctx.pg.execute(
@@ -82,13 +91,26 @@ async def price_drop_check(ctx: Ctx, item: dict, price: Decimal) -> None:
 
 
 async def daily_reminders(ctx: Ctx) -> int:
-    """Return, renewal and event reminders for every user (run hourly; idempotent)."""
+    """Return, renewal and event reminders for every user (run hourly; idempotent).
+
+    "N days left" is counted from today in each user's own time zone."""
     config = await get_config(ctx.db)
+    created = 0
+    async for user in ctx.db[USERS].find(
+        {"disabled": {"$ne": True}}, {"user_id": 1, "timezone": 1}
+    ):
+        with use_timezone(user_timezone(user)):
+            created += await _reminders_for(ctx, user["user_id"], config)
+    return created
+
+
+async def _reminders_for(ctx: Ctx, user_id: str, config) -> int:
     created = 0
     t = today()
     horizon = max(config.reminders.return_days or [0])
     cursor = ctx.db[PURCHASES].find(
         {
+            "user_id": user_id,
             "kept": False,
             "return_by": {"$gte": to_mongo(t), "$lte": to_mongo(t + timedelta(days=horizon))},
         }
@@ -97,21 +119,32 @@ async def daily_reminders(ctx: Ctx) -> int:
         p = from_mongo(raw)
         days = (as_date(p["return_by"]) - t).days
         if days in config.reminders.return_days:
+            what = p["items"][0]["name"] if p.get("items") else f"{p['store']} purchase"
+            if len(p.get("items") or []) > 1:
+                what += f" +{len(p['items']) - 1} more"
+            if days == 0:
+                title = f"Today is the last day to return {what} ({p['store']})"
+            elif days == 1:
+                title = f"Return window for {what} ({p['store']}) closes tomorrow"
+            else:
+                title = f"Return window for {what} ({p['store']}) closes in {days} days"
             await raise_alert(
                 ctx,
                 p["user_id"],
                 "return_due",
                 str(p["_id"]),
-                f"Return window for {p['store']} closes in {days} day{'s' if days != 1 else ''}",
-                f"Purchased {as_date(p['purchased_at'])}, ${p['paid']}. "
-                "Mark it kept or start the return.",
+                title,
+                f"Bought {as_date(p['purchased_at']):%b %-d} for ${p['paid']}; return by "
+                f"{as_date(p['return_by']):%a %b %-d}. Mark it kept or start the return.",
                 _due(t),
-                "/purchases",
+                f"/purchases/{p['_id']}",
             )
             created += 1
     for days in config.reminders.renewal_days:
         rows = await ctx.pg.all(
-            "SELECT * FROM policies WHERE expiry_date = :d", d=t + timedelta(days=days)
+            "SELECT * FROM policies WHERE user_id=:u AND expiry_date = :d",
+            u=user_id,
+            d=t + timedelta(days=days),
         )
         for r in rows:
             await raise_alert(
@@ -129,7 +162,9 @@ async def daily_reminders(ctx: Ctx) -> int:
             created += 1
     for days in config.reminders.event_days:
         rows = await ctx.pg.all(
-            "SELECT * FROM events WHERE event_date = :d", d=t + timedelta(days=days)
+            "SELECT * FROM events WHERE user_id=:u AND event_date = :d",
+            u=user_id,
+            d=t + timedelta(days=days),
         )
         for r in rows:
             await raise_alert(

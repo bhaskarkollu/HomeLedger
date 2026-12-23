@@ -6,6 +6,8 @@ from fastapi.responses import RedirectResponse
 from app.api.v1._common import clear_auth_cookies, client_ip, set_auth_cookies
 from app.core.deps import OptionalWebUserDep, WebUserDep
 from app.core.errors import DomainError
+from app.core.util import valid_timezone
+from app.db.mongo import USERS
 from app.services import auth as auth_service
 from app.services import users as users_service
 from app.services.app_config import get_config
@@ -118,6 +120,10 @@ async def register_submit(request: Request):
             },
             422,
         )
+    # The browser reports its time zone; the user can change it in onboarding/profile
+    if tz := valid_timezone(form.get("timezone")):
+        await ctx.db[USERS].update_one({"user_id": user["user_id"]}, {"$set": {"timezone": tz}})
+        user["timezone"] = tz
     access, refresh = await auth_service.issue_tokens(ctx.db, user, ctx.settings)
     response = _redirect("/onboarding/1")
     set_auth_cookies(

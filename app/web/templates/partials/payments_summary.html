@@ -1,0 +1,13 @@
+{% if s.overdue %}
+<div class="flash flash-err due-banner" role="alert">
+  <strong>Due:</strong>
+  {% for c in s.overdue %}{{ c.kind|label }} from {{ c.payer }} {{ c.amount|money }} expected {{ c.due_date|short }}{% if not loop.last %} · {% endif %}{% endfor %}
+  — not confirmed after a week.
+</div>
+{% endif %}
+<section class="kpis">
+  <div class="card kpi"><span class="sub">Expected this month</span><strong>{{ s.expected_month|money }}</strong></div>
+  <div class="card kpi"><span class="sub">Received this month</span><strong>{{ s.received_month|money }}</strong></div>
+  <div class="card kpi"><span class="sub">Waiting for confirmation</span><strong>{{ s.awaiting|length }}</strong></div>
+  <div class="card kpi"><span class="sub">Overdue</span><strong class="{{ 'due' if s.overdue else '' }}">{{ s.overdue_total|money if s.overdue else '0' }}</strong></div>
+</section>

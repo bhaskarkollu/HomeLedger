@@ -15,7 +15,7 @@
   <h2>System status</h2>
   <div hx-get="/ui/partials/status" hx-trigger="load, every 30s" aria-live="polite"><p class="muted">Checking services…</p></div>
   <div class="btn-row">
-    {% for t, label in [('dispatch_due', 'Check prices now'), ('ingest_results', 'Ingest crawl results'), ('reminders', 'Send reminders'), ('deal_feeds', 'Refresh deal feeds'), ('reconcile', 'Reconcile ledger')] %}
+    {% for t, label in [('dispatch_due', 'Check prices now'), ('market_search', 'Search other stores'), ('ingest_results', 'Ingest crawl results'), ('reminders', 'Create reminders'), ('deliver_alerts', 'Email/text new alerts'), ('incoming_payments', 'Run payment checks'), ('poll_inbox', 'Read email replies'), ('deal_feeds', 'Refresh deal feeds'), ('reconcile', 'Reconcile ledger')] %}
     <form method="post" action="/admin/run/{{ t }}" class="inline"><button class="btn btn-sm">{{ label }}</button></form>
     {% endfor %}
     <a class="btn btn-sm" href="/docs" target="_blank">Swagger</a>
@@ -45,11 +45,41 @@
       {% for k, v in config.reminders.model_dump().items() %}<div class="field"><label for="rm_{{ k }}">{{ k|label }} (days before)</label><input id="rm_{{ k }}" name="rem_{{ k }}" value="{{ v|join(', ') }}"></div>{% endfor %}
     </div>
   </section>
+  <section class="card stack"><h2>Email, text and payment checks</h2>
+    <p class="sub">Hours are local to each user: everyone picks a time zone in their profile (default {{ tz }}, from APP_TIMEZONE). All times are stored in UTC. Delivery:
+      {% for name, ok in channels.items() %}<span class="pill {{ 'pill-ok' if ok else 'pill-muted' }}">{{ name }}: {{ 'on' if ok else 'log only' }}</span> {% endfor %}
+      Set SMTP_*, TWILIO_* and IMAP_* in <code>.env</code>.</p>
+    <div class="form-grid">
+      <div class="field"><label for="ndh">Daily digest hour (0-23)</label><input id="ndh" name="n_digest_hour" type="number" min="0" max="23" value="{{ config.notifications.digest_hour }}"></div>
+      <div class="field"><label for="nwd">Weekly summary day</label><select id="nwd" name="n_weekly_day">{% for d in ['mon','tue','wed','thu','fri','sat','sun'] %}<option value="{{ d }}" {% if config.notifications.weekly_day == d %}selected{% endif %}>{{ d|label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="nph">Payment check hour</label><input id="nph" name="n_payment_prompt_hour" type="number" min="0" max="23" value="{{ config.notifications.payment_prompt_hour }}"></div>
+      <div class="field"><label for="npf">Ask daily for (days), then mark Due</label><input id="npf" name="n_payment_followup_days" type="number" min="1" max="30" value="{{ config.notifications.payment_followup_days }}"></div>
+      <div class="field"><label for="nau">Active user = signed in within (days)</label><input id="nau" name="n_active_user_days" type="number" min="1" value="{{ config.notifications.active_user_days }}"></div>
+    </div>
+  </section>
+  <section class="card stack"><h2>Search other stores (returns and watchlist)</h2>
+    <div class="form-grid">
+      <div class="field"><label for="mi">Search every (hours)</label><input id="mi" name="m_interval_h" type="number" min="1" value="{{ config.market.interval_h }}"></div>
+      <div class="field"><label for="mf">…in the last return days (hours)</label><input id="mf" name="m_final_days_interval_h" type="number" min="1" value="{{ config.market.final_days_interval_h }}"></div>
+      <div class="field"><label for="mt">Similar-item threshold (0.2-0.95)</label><input id="mt" name="m_similar_threshold" type="number" step="0.05" min="0.2" max="0.95" value="{{ config.market.similar_threshold }}"></div>
+      <div class="field"><label for="ms">Similar must be cheaper by %</label><input id="ms" name="m_similar_min_saving_pct" type="number" step="1" min="0" value="{{ config.market.similar_min_saving_pct }}"></div>
+      <div class="field"><label for="mr">Results per source</label><input id="mr" name="m_max_results_per_source" type="number" min="1" max="30" value="{{ config.market.max_results_per_source }}"></div>
+    </div>
+    <div class="field"><label for="msrc">Sources</label><textarea id="msrc" name="m_sources" rows="5" placeholder="Shop name = https://shop.example/search?q={q}">{{ sources_text }}</textarea>
+      <span class="hint">One per line. <code>Name = https://…search?q={q}</code> reads the page's structured product data (JSON-LD) only; <code>Name = api:bestbuy</code> uses your own key in <code>secrets/retailer_keys.json</code>. Start a line with # to turn it off. Respect each site's terms.</span></div>
+  </section>
   <section class="card stack"><h2>Features</h2>
     {% for k, v in config.flags.model_dump().items() %}<label class="check"><input type="checkbox" name="flag_{{ k }}" {% if v %}checked{% endif %}> {{ k|label }}</label>{% endfor %}
   </section>
   <div><button class="btn btn-primary">Save configuration</button></div>
 </form>
+
+<section class="card stack">
+  <h2>Outbox · last {{ outbox|length }}</h2>
+  {% if outbox %}<div class="table-wrap"><table class="data"><thead><tr><th>When</th><th>To</th><th>Kind</th><th>Message</th><th>Status</th></tr></thead><tbody>
+  {% for m in outbox %}<tr><td>{{ m.created_at|date('%b %-d %-I:%M %p') }}</td><td>{{ m.channel|label }}<br><span class="sub">{{ m.to }}</span></td><td>{{ m.kind|label }}</td><td>{{ m.subject or m.body[:90] }}</td><td><span class="pill {{ 'pill-ok' if m.status == 'sent' else ('pill-bad' if m.status == 'failed' else 'pill-muted') }}">{{ m.status|label }}</span>{% if m.error %}<br><span class="sub">{{ m.error[:80] }}</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="empty">No messages yet.</p>{% endif %}
+</section>
 
 <section class="card stack">
   <h2>Users</h2>

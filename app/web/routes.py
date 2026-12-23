@@ -6,13 +6,14 @@ from fastapi.responses import HTMLResponse
 from app.api.v1.health import ready
 from app.core.deps import MongoDep, PostgresDep, RedisDep, SettingsDep, WebUserDep
 from app.services import alerts as alerts_svc
-from app.web import pages_auth, pages_money, pages_plans
+from app.web import pages_auth, pages_incoming, pages_money, pages_plans
 from app.web.templating import render
 
 router = APIRouter(include_in_schema=False)
 router.include_router(pages_auth.router)
 router.include_router(pages_money.router)
 router.include_router(pages_plans.router)
+router.include_router(pages_incoming.router)
 
 
 @router.get("/ui/partials/status", response_class=HTMLResponse)

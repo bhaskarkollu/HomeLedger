@@ -159,18 +159,36 @@ def _category(merchant: str, issuer_cat: str | None, user_rules: dict[str, str],
 
 
 async def _match(ctx: Ctx, user_id: str, last4: str | None, amount: Decimal, d) -> str | None:
-    if not last4:
-        return None
-    lo, hi = to_mongo(d - timedelta(days=2)), to_mongo(d + timedelta(days=2))
-    doc = await ctx.db[PURCHASES].find_one(
-        {
-            "user_id": user_id,
-            "card_last4": last4,
-            "purchased_at": {"$gte": lo, "$lte": hi},
-            "paid": to_mongo(amount),
-        }
+    """Find the purchase a statement line pays for: same amount (±1¢), within 3 days, on
+    the same card (or a purchase with no card recorded), not already matched; closest date."""
+    lo, hi = to_mongo(d - timedelta(days=3)), to_mongo(d + timedelta(days=3))
+    cards = [last4, None] if last4 else [None]
+    docs = (
+        await ctx.db[PURCHASES]
+        .find(
+            {
+                "user_id": user_id,
+                "card_last4": {"$in": cards},
+                "payment_mode": {"$in": ["card", "wallet", "other"]},
+                "purchased_at": {"$gte": lo, "$lte": hi},
+                # ±1 cent as an exact set (works on MongoDB and the test double alike)
+                "paid": {"$in": [to_mongo(amount + Decimal(c) / 100) for c in (-1, 0, 1)]},
+            },
+            {"purchased_at": 1, "card_last4": 1},
+        )
+        .to_list(length=10)
     )
-    return str(doc["_id"]) if doc else None
+    if not docs:
+        return None
+    taken = await ctx.pg.all(
+        "SELECT matched_purchase_id FROM card_transactions WHERE matched_purchase_id = ANY(:ids)",
+        ids=[str(x["_id"]) for x in docs],
+    )
+    used = {r["matched_purchase_id"] for r in taken}
+    target = to_mongo(d)
+    docs = [x for x in docs if str(x["_id"]) not in used]
+    docs.sort(key=lambda x: (x.get("card_last4") != last4, abs(x["purchased_at"] - target)))
+    return str(docs[0]["_id"]) if docs else None
 
 
 async def list_statements(ctx: Ctx, user_id: str) -> list[dict]:

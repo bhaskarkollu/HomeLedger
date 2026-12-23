@@ -9,7 +9,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.config import Settings
 from app.core.errors import NotFound, ValidationFailed
 from app.core.security import new_opaque_token
-from app.core.util import as_date, split_csv, to_mongo, utcnow
+from app.core.util import as_date, split_csv, to_mongo, utcnow, valid_timezone
 from app.db.mongo import INVITES, USERS
 
 HOBBIES = ["movies", "games", "gym", "sports", "magazines", "trekking", "travel"]
@@ -28,12 +28,23 @@ def _address(data: dict[str, Any], prefix: str = "") -> dict[str, str] | None:
     return addr
 
 
+def clean_timezone(value: Any) -> str:
+    tz = valid_timezone(str(value or ""))
+    if not tz:
+        raise ValidationFailed(
+            "Choose a time zone from the list",
+            [{"loc": ["timezone"], "msg": "Pick a time zone such as America/Chicago"}],
+        )
+    return tz
+
+
 def step_update(step: int, data: dict[str, Any]) -> dict[str, Any]:
     """Translate a step's form/API payload into a Mongo $set document."""
     if step == 1:
         if not str(data.get("name", "")).strip():
             raise ValidationFailed("Name is required", [{"loc": ["name"], "msg": "Required"}])
-        return {
+        tz = {"timezone": clean_timezone(data["timezone"])} if data.get("timezone") else {}
+        return tz | {
             "name": str(data["name"]).strip(),
             "dob": to_mongo(as_date(data.get("dob"))),
             "phone": (data.get("phone") or "").strip() or None,
@@ -77,6 +88,7 @@ async def save_step(
         raise NotFound("User not found")
     next_step = max(user.get("onboarding_step", 1), min(step + 1, DONE))
     update.update({"onboarding_step": next_step, "updated_at": utcnow()})
+    _with_e164(update)
     await db[USERS].update_one({"user_id": user_id}, {"$set": update})
     return await db[USERS].find_one({"user_id": user_id})
 
@@ -89,10 +101,21 @@ async def update_profile(db: AsyncIOMotorDatabase, user_id: str, data: dict) -> 
         except ValidationFailed:
             if step == 1 and "name" in data:
                 raise
+    if data.get("timezone"):
+        update["timezone"] = clean_timezone(data["timezone"])  # also when name isn't sent
     allowed = {k: v for k, v in update.items() if k in data or _section_present(k, data)}
     allowed["updated_at"] = utcnow()
+    _with_e164(allowed)
     await db[USERS].update_one({"user_id": user_id}, {"$set": allowed})
     return await db[USERS].find_one({"user_id": user_id})
+
+
+def _with_e164(update: dict[str, Any]) -> None:
+    """Keep a normalised copy of the phone number for SMS and reply matching."""
+    if "phone" in update:
+        from app.services.notify import e164
+
+        update["phone_e164"] = e164(update["phone"])
 
 
 def _section_present(key: str, data: dict) -> bool:
@@ -210,3 +233,10 @@ def member_name_map(user_doc: dict) -> dict[str | None, str]:
     for m in user_doc.get("family", []):
         names[m["member_id"]] = m["name"]
     return names
+
+
+async def timezone_of(db: AsyncIOMotorDatabase, user_id: str) -> str:
+    """A user's chosen time zone (or the household default) for jobs that serve them."""
+    from app.core.util import user_timezone
+
+    return user_timezone(await db[USERS].find_one({"user_id": user_id}, {"timezone": 1}))

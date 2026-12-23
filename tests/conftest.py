@@ -39,6 +39,9 @@ TABLES = [
     "card_transactions",
     "card_statements",
     "spend_ledger",
+    "market_offers",
+    "incoming_cycles",
+    "incoming_payments",
 ]
 
 
@@ -59,7 +62,7 @@ class InlineJobs:
         self.calls: list[tuple[str, tuple]] = []
 
     async def enqueue(self, name: str, *args: Any) -> str:
-        from app.services import alerts, crawl, receipts, statements
+        from app.services import alerts, crawl, incoming, market, notify, receipts, statements
 
         self.calls.append((name, args))
         handlers = {
@@ -69,6 +72,9 @@ class InlineJobs:
             "crawl.ingest_results": crawl.ingest_results,
             "crawl.reminders": alerts.daily_reminders,
             "crawl.dispatch_deal_feeds": crawl.dispatch_deal_feeds,
+            "notify.market_search": market.dispatch,
+            "notify.deliver_alerts": notify.deliver_alerts,
+            "notify.incoming_payments": incoming.process,
         }
         if name in handlers and self.ctx is not None:
             await handlers[name](self.ctx, *args)

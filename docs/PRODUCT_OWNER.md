@@ -144,6 +144,23 @@ Priority: **P0** = MVP blocker, **P1** = MVP, **P2** = fast follow.
 **US-11.2 (P0)** — all APIs listed in Swagger at `/docs`, plus a JSON route list at `/api/v1/meta/routes`.
 **US-11.3 (P0)** — usable on phone (390 px), tablet and desktop.
 
+### Epic 9 — Accuracy, cheaper elsewhere and alerts (v0.3)
+
+| ID | Story | Acceptance criteria |
+| --- | --- | --- |
+| HL-90 | As a household member I want each purchase's totals checked so I trust the numbers | Items, subtotal, coupons, tax, tip, total and paid are checked; tax rate shown; mismatches flagged with two one-click fixes; tax split across lines so spend per person includes tax |
+| HL-91 | As a shopper I want to see what I can still return right now | Dashboard and purchases list the purchases inside their window as of now, value and next deadline; last day highlighted |
+| HL-92 | As a shopper I want to know if the same or a similar item is cheaper elsewhere while I can still return | Active users' returnable items are searched in admin-chosen sources; same-item results alert once per store and price; similar items shown and included in the digest |
+| HL-93 | As a user I want email alerts daily, weekly, and before a return window closes | Daily digest, weekly summary, reminders 7, 2 and 1 days before and on the last day; texts for urgent ones if switched on; each can be turned off |
+
+### Epic 10 — Recurring incoming payments (v0.3)
+
+| ID | Story | Acceptance criteria |
+| --- | --- | --- |
+| HL-100 | As a landlord/saver I want a table of money I expect each month | Editable rows: type (rent, interest, fee, commission, referral, other), from, amount, expected day, frequency, until date, last received, Email/SMS alerts |
+| HL-101 | After the expected date I want to be asked whether it arrived | Email (and SMS if on) with Yes/Not yet; replying YES/NO by email or text updates it; "received" sets last received date |
+| HL-102 | If I don't confirm, keep reminding me, then flag it | Asked once a day for 7 days after the expected date; then the row and a dashboard banner show **Due** in red at login until confirmed |
+
 ## 6. Success metrics
 
 | Metric | Target (first 90 days of use) |

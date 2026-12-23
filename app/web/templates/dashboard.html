@@ -16,6 +16,29 @@
   <div class="flash flash-ok">Finish setting up your profile so deals can match your interests. <a href="/onboarding">Continue setup</a></div>
 {% endif %}
 
+{% if pay.overdue %}
+<section class="flash flash-err due-banner" role="alert" aria-label="Overdue incoming payments">
+  <strong>Due:</strong>
+  {% for c in pay.overdue %}<a href="/payments" style="color:inherit"><strong>{{ c.kind|label }} from {{ c.payer }}</strong> {{ c.amount|money }}</a> expected {{ c.due_date|short }}{% if not loop.last %} · {% endif %}{% endfor %}.
+  Not confirmed within a week. <a href="/payments" style="color:inherit">Mark received</a>
+</section>
+{% endif %}
+{% if pay.awaiting %}
+<section class="card" aria-label="Payments to confirm" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+  <div><strong>Did these arrive?</strong>
+    {% for c in pay.awaiting %}<span class="sub"> {{ c.kind|label }} from {{ c.payer }} {{ c.amount|money }} ({{ c.due_date|short }}){% if not loop.last %} ·{% endif %}</span>{% endfor %}</div>
+  <a class="btn btn-sm" href="/payments">Confirm</a>
+</section>
+{% endif %}
+{% if ret.count %}
+<section class="card" aria-label="Returnable now" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+  <div><strong>{{ ret.count }} purchase{{ 's' if ret.count != 1 }} still returnable</strong> <span class="sub">as of {{ ret.as_of.strftime('%-I:%M %p %Z') }} · {{ ret.value|money }} total</span>
+    {% if ret.last_day_today %}<br><span class="due">Last day today: {% for p in ret.last_day_today %}{{ p['items'][0].name if p['items'] else p.store }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+    {% elif ret.soonest %}<br><span class="sub">Next deadline: {{ ret.soonest['items'][0].name if ret.soonest['items'] else ret.soonest.store }} · {{ ret.soonest.return_by|short }} ({{ ret.soonest.return_by|days }})</span>{% endif %}</div>
+  <a class="btn btn-sm" href="/purchases">Review returns</a>
+</section>
+{% endif %}
+
 {% if d.alerts %}
 <section aria-label="Alerts" class="alerts-strip">
   {% for a in d.alerts[:3] %}
@@ -81,11 +104,12 @@
 <details class="card" open>
   <summary><h2>Return windows · {{ d.returns_count }} open</h2><a href="/purchases" class="small">Manage</a></summary>
   <div class="table-wrap" style="margin-top:12px"><table class="data">
-    <thead><tr><th>Item</th><th class="num">Paid</th><th>Price drop</th><th>Return by</th></tr></thead>
+    <thead><tr><th>Item</th><th class="num">Paid</th><th>Price drop</th><th>Cheaper elsewhere</th><th>Return by</th></tr></thead>
     <tbody>{% for p in d.returns[:6] %}
       <tr class="{{ 'hl' if p.price_drop > 0 else '' }}"><td><a href="/purchases/{{ p.id }}"><strong>{{ (p['items'][0].name if p['items'] else p.store) }}</strong></a><br><span class="sub">{{ p.store }}</span></td>
         <td class="num">{{ p.paid|money }}</td>
         <td>{% if p.price_drop > 0 %}<span class="drop">−{{ p.price_drop|money }}</span>{% else %}<span class="sub">—</span>{% endif %}</td>
+        <td>{% set b = best.get(p.id) %}{% if b %}<a href="{{ b.url }}" target="_blank" rel="noopener noreferrer" class="drop">{{ b.price|money }}</a> <span class="sub">{{ b.retailer }} · {{ 'same item' if b.match == 'identical' else 'similar' }}</span>{% else %}<span class="sub">—</span>{% endif %}</td>
         <td class="{{ 'due' if p.days_left <= 3 else '' }}">{{ p.return_by|short }} · {{ p.days_left }} d</td></tr>
     {% endfor %}</tbody></table></div>
 </details>

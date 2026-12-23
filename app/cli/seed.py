@@ -21,8 +21,8 @@ from app.core.context import Ctx, build_ctx, close_ctx
 from app.core.security import hash_password
 from app.core.util import to_mongo, today, utcnow
 from app.db.indexes import ensure_mongo_indexes
-from app.db.mongo import AUTH_TOKENS, DEALS, PURCHASES, RECEIPTS, USERS
-from app.services import alerts, plans, purchases, users, watchlist
+from app.db.mongo import AUTH_TOKENS, DEALS, NOTIFICATIONS, PURCHASES, RECEIPTS, USERS
+from app.services import alerts, incoming, plans, purchases, users, watchlist
 from app.services.app_config import ensure_config, get_config
 from app.services.auth import new_user_doc
 
@@ -70,7 +70,10 @@ async def wipe_user_data(ctx: Ctx, user_id: str) -> None:
     await ctx.db[PURCHASES].delete_many({"user_id": user_id})
     await ctx.db[RECEIPTS].delete_many({"user_id": user_id})
     await ctx.db[AUTH_TOKENS].delete_many({"user_id": user_id})
+    await ctx.db[NOTIFICATIONS].delete_many({"user_id": user_id})
     for table in (
+        "incoming_payments",
+        "market_offers",
         "spend_ledger",
         "card_transactions",
         "card_statements",
@@ -302,10 +305,12 @@ async def seed_demo(ctx: Ctx, user_id: str, m: dict[str, str]) -> None:
         "SELECT * FROM tracked_items WHERE user_id=:u AND kind='return'", u=user_id
     )
     for item in tracked:
+        if not item["url"]:
+            continue  # no product page to check; still searched in other stores
         series = (
             [399.99, 399.99, 379.99, 359.99]
             if "Sony" in item["title"]
-            else [629.99, 629.99, 629.99]
+            else [float(item["baseline_price"])] * 3
         )
         for i, price in enumerate(series):
             await ctx.pg.execute(
@@ -564,8 +569,186 @@ async def seed_demo(ctx: Ctx, user_id: str, m: dict[str, str]) -> None:
             a=Decimal(amount),
         )
 
+    await seed_v03(ctx, user_id, members, config)
     await alerts.daily_reminders(ctx)
     log.info("demo_data_created", user=TEST["username"])
+
+
+async def seed_v03(ctx: Ctx, user_id: str, members: list[str], config) -> None:
+    """Demo data for v0.3: tax split, a totals warning, other-store offers, incoming payments."""
+    t = today()
+    # Active user with a phone, so digests and texts have somewhere to go
+    await ctx.db[USERS].update_one(
+        {"user_id": user_id},
+        {"$set": {"last_login_at": utcnow(), "phone": "(512) 555-0142",
+                  "phone_e164": "+15125550142"}},
+    )  # fmt: skip
+    # Grocery run with untaxed food lines: tax lands only on the taxed lines
+    await purchases.create(
+        ctx.db,
+        ctx.pg,
+        user_id,
+        {
+            "store": "Kroger",
+            "location": "Austin, TX",
+            "purchased_at": (t - timedelta(days=2)).isoformat(),
+            "payment_mode": "card",
+            "card_last4": "4417",
+            "owner_member_id": "household",
+            "return_days": 30,
+            "items": [
+                {
+                    "name": "Bananas",
+                    "qty": 1,
+                    "unit_price": "1.29",
+                    "taxable": False,
+                    "category": "groceries",
+                },
+                {
+                    "name": "Milk 2%",
+                    "qty": 1,
+                    "unit_price": "3.49",
+                    "taxable": False,
+                    "category": "groceries",
+                },
+                {
+                    "name": "Paper towels 12 ct",
+                    "qty": 1,
+                    "unit_price": "12.99",
+                    "category": "household",
+                },
+                {
+                    "name": "Sponges",
+                    "qty": 2,
+                    "unit_price": "2.50",
+                    "discount": "1.00",
+                    "category": "household",
+                },
+            ],
+            "discount_total": "3.00",
+            "tax": "1.30",
+            "total": "21.07",
+            "source": "manual",
+        },  # fmt: skip
+        config,
+        members,
+    )
+    # A receipt whose printed total doesn't add up (shows the "check totals" fixes)
+    await purchases.create(
+        ctx.db,
+        ctx.pg,
+        user_id,
+        {
+            "store": "Walgreens",
+            "purchased_at": (t - timedelta(days=1)).isoformat(),
+            "payment_mode": "card",
+            "card_last4": "4417",
+            "owner_member_id": "",
+            "return_days": 30,
+            "items": [
+                {
+                    "name": "Vitamin D3 2000 IU",
+                    "qty": 1,
+                    "unit_price": "11.99",
+                    "category": "household",
+                },
+                {"name": "Toothpaste", "qty": 2, "unit_price": "4.49", "category": "household"},
+            ],
+            "tax": "1.73",
+            "total": "23.70",
+            "source": "manual",
+        },  # fmt: skip
+        config,
+        members,
+    )
+    # Other stores: the same Sony headphones for less, and a similar cheaper model
+    sony = await ctx.pg.one(
+        "SELECT * FROM tracked_items WHERE user_id=:u AND kind='return' AND title LIKE 'Sony%'",
+        u=user_id,
+    )
+    if sony:
+        offers = [
+            ("Example Electronics", "Sony WH1000XM5 Wireless Noise Cancelling Headphones - Black",
+             "https://shop.example.com/p/sony-wh1000xm5", "339.99", "identical", "0.95",
+             "Same model WH1000XM5"),
+            ("Example Outlet", "Sony WH-CH720N Wireless Noise Canceling Headphones",
+             "https://outlet.example.com/sony-wh-ch720n", "129.99", "similar", "0.62",
+             "4 of 6 title words match; different model number"),
+        ]  # fmt: skip
+        for retailer, title, url, price, match, score, reason in offers:
+            await ctx.pg.execute(
+                """INSERT INTO market_offers (tracked_item_id, user_id, source, retailer, title,
+                       url, price, in_stock, match, score, reason)
+                   VALUES (:t, :u, 'demo', :r, :ti, :url, :p, true, :m, :s, :re)
+                   ON CONFLICT DO NOTHING""",
+                t=sony["id"],
+                u=user_id,
+                r=retailer,
+                ti=title,
+                url=url,
+                p=Decimal(price),
+                m=match,
+                s=Decimal(score),
+                re=reason,
+            )
+        await ctx.pg.execute(
+            "UPDATE tracked_items SET last_market_at=now() WHERE id=:i", i=sony["id"]
+        )
+        from app.services import market
+
+        await market._maybe_alert(
+            ctx,
+            dict(sony),
+            "Example Electronics",
+            offers[0][1],
+            offers[0][2],
+            Decimal("339.99"),
+            "identical",
+            config,
+        )
+    # Recurring incoming payments in each state
+    month_ago = t - timedelta(days=200)
+
+    def day(offset: int) -> int:
+        return (t + timedelta(days=offset)).day
+
+    specs = [
+        # expected 10 days ago, never confirmed -> overdue ("Due" in red)
+        {"kind": "rent", "payer": "Tenant, 12 Oak St #2B", "amount": "2400.00",
+         "expected_day": day(-10), "start_date": month_ago, "alert_email": True,
+         "alert_sms": True, "notes": "Zelle", "prev": -10},
+        # expected 2 days ago -> waiting for confirmation (daily checks running)
+        {"kind": "interest", "payer": "Ally Bank CD", "amount": "86.40",
+         "expected_day": day(-2), "start_date": month_ago, "alert_email": True, "prev": -2},
+        # received this cycle
+        {"kind": "commission", "payer": "Acme Realty", "amount": "1250.00",
+         "expected_day": day(-5), "frequency": "quarterly", "start_date": month_ago,
+         "alert_email": True, "received": True},
+        # coming up, ends in a few months
+        {"kind": "referral", "payer": "Card referral bonus", "amount": "200.00",
+         "expected_day": day(6), "start_date": month_ago,
+         "until_date": t + timedelta(days=120), "alert_email": True, "prev": 6},
+    ]  # fmt: skip
+    for spec in specs:
+        received_now = spec.pop("received", False)
+        prev = spec.pop("prev", None)
+        sched = {"frequency": "monthly", "until_date": None, **spec}
+        due = incoming.latest_due(sched, t)
+        if prev is not None and due:
+            # Earlier payments arrived; only the one expected `prev` days from now is open
+            spec["last_received_date"] = (
+                incoming.latest_due(sched, due - timedelta(days=1)) if prev <= 0 else due
+            )
+        p = await incoming.create(ctx, user_id, spec)
+        if received_now and due:
+            c = await ctx.pg.one(
+                "SELECT id FROM incoming_cycles WHERE payment_id=CAST(:i AS uuid) "
+                "ORDER BY due_date DESC LIMIT 1",
+                i=p["id"],
+            )
+            if c:
+                await incoming.confirm(ctx, user_id, str(c["id"]), True, "web", due)
+    await incoming.refresh(ctx, user_id)
 
 
 async def run(reset_test: bool = False, demo: bool | None = None) -> None:

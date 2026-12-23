@@ -13,6 +13,8 @@
     {% else %}
     {% if error %}<div class="flash flash-err" role="alert">{{ error }}{% for e in errors or [] %}<br>{{ e.loc|last }}: {{ e.msg }}{% endfor %}</div>{% endif %}
     <form method="post" action="/register" class="stack">
+      <input type="hidden" name="timezone" id="reg-tz">
+      <script>try { document.getElementById("reg-tz").value = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) {}</script>
       <input type="hidden" name="invite" value="{{ invite or '' }}">
       <div class="field"><label for="name">Full name</label><input id="name" name="name" required value="{{ form.name if form else '' }}" autocomplete="name"></div>
       <div class="field"><label for="username">Username</label><input id="username" name="username" required pattern="[a-z0-9_.\-]{3,32}" value="{{ form.username if form else '' }}" autocomplete="username"><span class="hint">3–32 lowercase letters, numbers, _ . -</span></div>

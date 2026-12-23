@@ -19,12 +19,16 @@ celery = Celery(
     "homeledger",
     broker=settings.broker_url,
     backend=settings.result_backend,
-    include=["app.workers.tasks_ocr", "app.workers.tasks_crawl"],
+    include=["app.workers.tasks_ocr", "app.workers.tasks_crawl", "app.workers.tasks_notify"],
 )
 celery.conf.update(
     task_queues=(Queue("ocr"), Queue("crawl")),
     task_default_queue="crawl",
-    task_routes={"ocr.*": {"queue": "ocr"}, "crawl.*": {"queue": "crawl"}},
+    task_routes={
+        "ocr.*": {"queue": "ocr"},
+        "crawl.*": {"queue": "crawl"},
+        "notify.*": {"queue": "crawl"},
+    },
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,

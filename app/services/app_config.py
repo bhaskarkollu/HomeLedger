@@ -39,18 +39,60 @@ class PriceDropConfig(BaseModel):
 
 
 class ReminderConfig(BaseModel):
-    return_days: list[int] = [7, 3, 1]
+    # Days before the last return day; 0 = the last day itself
+    return_days: list[int] = [7, 2, 1, 0]
     renewal_days: list[int] = [30, 7]
     event_days: list[int] = [14, 3]
 
 
 class FeatureFlags(BaseModel):
     registration_open: bool = True
-    email_alerts: bool = False
+    email_alerts: bool = True
+    sms_alerts: bool = True
     price_tracking: bool = True
+    market_search: bool = True
+
+
+class NotificationConfig(BaseModel):
+    """When digests and payment checks go out (household time zone, APP_TIMEZONE)."""
+
+    digest_hour: int = Field(8, ge=0, le=23)
+    weekly_day: str = Field("mon", pattern="^(mon|tue|wed|thu|fri|sat|sun)$")
+    payment_prompt_hour: int = Field(9, ge=0, le=23)
+    payment_followup_days: int = Field(7, ge=1, le=30)
+    active_user_days: int = Field(60, ge=1, le=3650)
+    sms_kinds: list[str] = ["return_due_last", "price_match", "payment_check", "payment_overdue"]
+
+
+class MarketSource(BaseModel):
+    """A place the sandbox may search for the same or similar products.
+
+    `search_url` must contain {q}; the page is read for structured product data only
+    (JSON-LD / microdata). `api` names a retailer API whose key you put in
+    secrets/retailer_keys.json (e.g. "bestbuy")."""
+
+    name: str = Field(min_length=1, max_length=60)
+    search_url: str | None = Field(default=None, max_length=300)
+    api: str | None = Field(default=None, max_length=30)
+    enabled: bool = True
+
+
+class MarketConfig(BaseModel):
+    interval_h: int = Field(24, ge=1, le=168)
+    final_days_interval_h: int = Field(8, ge=1, le=48)
+    similar_threshold: float = Field(0.55, ge=0.2, le=0.95)
+    similar_min_saving_pct: float = Field(10.0, ge=0, le=90)
+    max_results_per_source: int = Field(8, ge=1, le=30)
+    sources: list[MarketSource] = [
+        MarketSource(name="Best Buy API", api="bestbuy"),
+    ]
+
+
+CONFIG_VERSION = 2
 
 
 class AppConfig(BaseModel):
+    version: int = CONFIG_VERSION
     return_policy_default_days: int = Field(30, ge=0, le=365)
     return_policies: dict[str, int] = {
         "target": 90,
@@ -103,6 +145,8 @@ class AppConfig(BaseModel):
     reminders: ReminderConfig = ReminderConfig()
     deal_feeds: list[HttpUrl] = []
     flags: FeatureFlags = FeatureFlags()
+    notifications: NotificationConfig = NotificationConfig()
+    market: MarketConfig = MarketConfig()
 
     def return_days_for(self, store: str) -> int:
         name = (store or "").lower()
@@ -126,7 +170,23 @@ async def get_config(db: AsyncIOMotorDatabase) -> AppConfig:
     doc.pop("_id", None)
     for key in ("created_at", "updated_at", "updated_by"):
         doc.pop(key, None)
-    return AppConfig.model_validate(doc)
+    return AppConfig.model_validate(upgrade(doc))
+
+
+def upgrade(doc: dict[str, Any]) -> dict[str, Any]:
+    """Bring a stored config written by an older release up to CONFIG_VERSION.
+
+    Only values that still equal the old defaults are changed; admin edits are kept."""
+    version = int(doc.get("version") or 1)
+    if version < 2:
+        reminders = doc.setdefault("reminders", {})
+        if reminders.get("return_days") in (None, [7, 3, 1]):
+            reminders["return_days"] = [7, 2, 1, 0]
+        flags = doc.setdefault("flags", {})
+        if flags.get("email_alerts") is False:
+            flags["email_alerts"] = True
+    doc["version"] = CONFIG_VERSION
+    return doc
 
 
 async def save_config(db: AsyncIOMotorDatabase, config: AppConfig, actor_id: str) -> AppConfig:
@@ -145,7 +205,15 @@ async def save_config(db: AsyncIOMotorDatabase, config: AppConfig, actor_id: str
 
 
 async def ensure_config(db: AsyncIOMotorDatabase) -> None:
-    if not await db[APP_CONFIG].find_one({"_id": CONFIG_ID}):
+    existing = await db[APP_CONFIG].find_one({"_id": CONFIG_ID})
+    if existing and int(existing.get("version") or 1) < CONFIG_VERSION:
+        upgraded = await get_config(db)
+        await db[APP_CONFIG].update_one(
+            {"_id": CONFIG_ID},
+            {"$set": {**upgraded.model_dump(mode="json"), "updated_at": utcnow()}},
+        )
+        await audit(db, "system", "config.upgrade", {"to": CONFIG_VERSION})
+    if not existing:
         now = utcnow()
         await db[APP_CONFIG].insert_one(
             {

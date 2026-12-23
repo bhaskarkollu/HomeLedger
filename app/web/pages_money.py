@@ -8,8 +8,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.core.deps import WebUserDep
 from app.core.errors import DomainError
-from app.core.util import today
+from app.core.util import local_now, today
 from app.services import dashboard
+from app.services import incoming as incoming_svc
+from app.services import market as market_svc
 from app.services import purchases as purchases_svc
 from app.services import receipts as receipts_svc
 from app.services import statements as statements_svc
@@ -36,10 +38,19 @@ async def home(request: Request, user: WebUserDep, period: str = "month"):
     ctx = request.app.state.ctx
     period = period if period in ("month", "quarter", "year") else "month"
     data = await dashboard.summary(ctx, user, period)  # type: ignore[arg-type]
+    await incoming_svc.refresh(ctx, user.id)
+    best = await market_svc.best_by_purchase(ctx, [p["id"] for p in data.get("returns", [])])
     return render(
         request,
         "dashboard.html",
-        {"active": "dashboard", "d": data, "names": member_name_map(user.doc)},
+        {
+            "active": "dashboard",
+            "d": data,
+            "names": member_name_map(user.doc),
+            "pay": await incoming_svc.attention(ctx, user.id),
+            "best": best,
+            "ret": await market_svc.returnable_now(ctx, user.id),
+        },
     )
 
 
@@ -66,7 +77,8 @@ async def purchases_page(
         limit=25,
         skip=(page - 1) * 25,
     )
-    returns = await purchases_svc.open_returns(ctx.db, ctx.pg, user.id)
+    returns = await purchases_svc.open_returns(ctx.db, ctx.pg, user.id, within_days=366)
+    best = await market_svc.best_by_purchase(ctx, [p["id"] for p in returns])
     recent_receipts = [
         r
         for r in await receipts_svc.list_recent(ctx, user.id, 10)
@@ -82,6 +94,8 @@ async def purchases_page(
             "page": page,
             "pages": (total + 24) // 25,
             "returns": returns,
+            "best": best,
+            "now": local_now(),
             "receipts": recent_receipts,
             "members": _members(user),
             "names": member_name_map(user.doc),
@@ -140,11 +154,55 @@ async def purchase_create(request: Request, user: WebUserDep):
 async def purchase_detail(request: Request, purchase_id: str, user: WebUserDep):
     ctx = request.app.state.ctx
     p = await purchases_svc.get(ctx.db, user.id, purchase_id)
+    tracked = await ctx.pg.all(
+        """SELECT * FROM tracked_items WHERE purchase_id=:r AND user_id=:u AND kind='return'
+           AND active ORDER BY line_no""",
+        r=p["id"],
+        u=user.id,
+    )
+    offers = await market_svc.offers_for_items(ctx, [t["id"] for t in tracked])
     return render(
         request,
         "purchase_detail.html",
-        {"active": "purchases", "p": p, "names": member_name_map(user.doc)},
+        {
+            "active": "purchases",
+            "p": p,
+            "names": member_name_map(user.doc),
+            "card": await purchases_svc.card_match_for(ctx.pg, p["id"]),
+            "tracked": [{**t, "offers": offers.get(str(t["id"]), [])} for t in tracked],
+        },
     )
+
+
+@router.post("/purchases/{purchase_id}/fix-totals")
+async def purchase_fix_totals(request: Request, purchase_id: str, user: WebUserDep):
+    ctx = request.app.state.ctx
+    form = await form_dict(request)
+    try:
+        await purchases_svc.fix_totals(
+            ctx.db,
+            ctx.pg,
+            user.id,
+            purchase_id,
+            form.get("mode", ""),
+            await get_config(ctx.db),
+            user.member_ids(),
+        )
+    except DomainError as exc:
+        return _redirect(f"/purchases/{purchase_id}?err={quote(exc.detail)}")
+    return _redirect(f"/purchases/{purchase_id}?ok=Totals+updated")
+
+
+@router.post("/purchases/{purchase_id}/check-now")
+async def purchase_check_now(request: Request, purchase_id: str, user: WebUserDep):
+    ctx = request.app.state.ctx
+    await form_dict(request)
+    n = await market_svc.check_now(ctx, user.id, purchase_id)
+    if n:
+        await ctx.jobs.enqueue("notify.market_search")
+        await ctx.jobs.enqueue("crawl.dispatch_due")
+    msg = "Checking prices now" if n else "Nothing to check: this purchase is out of its window"
+    return _redirect(f"/purchases/{purchase_id}?ok={quote(msg)}")
 
 
 @router.get("/purchases/{purchase_id}/edit")

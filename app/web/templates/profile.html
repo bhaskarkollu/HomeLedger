@@ -11,6 +11,7 @@
       <div class="field span-2"><label for="name">Full name</label><input id="name" name="name" required value="{{ doc.name or '' }}"></div>
       <div class="field"><label for="dob">Date of birth</label><input id="dob" name="dob" type="date" value="{{ doc.dob|date('%Y-%m-%d') if doc.dob else '' }}"></div>
       <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel" value="{{ doc.phone or '' }}"></div>
+      {% set tz_value = doc.timezone or tz_name() %}{% include "partials/tz_field.html" %}
       <div class="field span-2"><label for="employer">Employer</label><input id="employer" name="employer" value="{{ doc.employer or '' }}"></div>
       <div class="field span-2"><label for="profession">Profession</label><input id="profession" name="profession" value="{{ doc.profession or '' }}"></div>
       <div class="field span-4"><label for="a1">Street address</label><input id="a1" name="addr_line1" value="{{ addr.line1 or '' }}"></div>
@@ -34,5 +35,33 @@
     </div>
     <div class="chips">{% for v in vacation_styles %}<label class="chip"><input type="checkbox" name="vacation_styles" value="{{ v }}" {% if v in (travel.vacation_styles or []) %}checked{% endif %}> {{ v|label }}</label>{% endfor %}</div></section>
   <div><button class="btn btn-primary">Save profile</button></div>
+</form>
+
+<form method="post" action="/profile/notifications" class="card stack" id="notifications">
+  <h2>Email and text alerts</h2>
+  <p class="sub">Emails go to {{ doc.auth.email }}.{% if not email_ready %} This server has no mail server set up yet, so messages are only recorded below (an admin sets SMTP in <code>.env</code>).{% endif %}{% if not sms_ready %} Texts need a Twilio account in <code>.env</code>; until then they are only recorded.{% endif %}</p>
+  <div class="form-grid-2">
+    <div class="field"><label for="nphone">Mobile for texts</label><input id="nphone" name="phone" type="tel" value="{{ doc.phone or '' }}" placeholder="(512) 555-0142"><span class="hint">US numbers can be typed as 10 digits; others with +country code.</span></div>
+  </div>
+  <div class="chips">
+    <label class="chip"><input type="checkbox" name="email" value="true" {% if prefs.email %}checked{% endif %}> Email</label>
+    <label class="chip"><input type="checkbox" name="sms" value="true" {% if prefs.sms %}checked{% endif %}> Text (urgent only)</label>
+  </div>
+  <div class="chips">
+    <label class="chip"><input type="checkbox" name="daily" value="true" {% if prefs.daily %}checked{% endif %}> Daily digest</label>
+    <label class="chip"><input type="checkbox" name="weekly" value="true" {% if prefs.weekly %}checked{% endif %}> Weekly summary</label>
+    <label class="chip"><input type="checkbox" name="returns" value="true" {% if prefs.returns %}checked{% endif %}> Return reminders (7, 2, 1 days and last day)</label>
+    <label class="chip"><input type="checkbox" name="prices" value="true" {% if prefs.prices %}checked{% endif %}> Price drops and cheaper elsewhere</label>
+    <label class="chip"><input type="checkbox" name="payments" value="true" {% if prefs.payments %}checked{% endif %}> Incoming payment checks</label>
+    <label class="chip"><input type="checkbox" name="plans" value="true" {% if prefs.plans %}checked{% endif %}> Renewals and events</label>
+  </div>
+  <div class="btn-row"><button class="btn btn-primary">Save alert settings</button>
+    <button class="btn" formaction="/profile/notifications/test">Send me a test</button></div>
+  {% if messages %}
+  <details><summary class="sub">Recent messages ({{ messages|length }})</summary>
+    <div class="table-wrap"><table class="data"><thead><tr><th>When</th><th>Via</th><th>Message</th><th>Status</th></tr></thead><tbody>
+    {% for m in messages %}<tr><td>{{ m.created_at|date('%b %-d %-I:%M %p') }}</td><td>{{ m.channel|label }}</td><td>{{ m.subject or m.body[:80] }}</td><td><span class="pill {{ 'pill-ok' if m.status == 'sent' else ('pill-bad' if m.status == 'failed' else 'pill-muted') }}">{{ m.status|label }}</span></td></tr>{% endfor %}
+    </tbody></table></div></details>
+  {% endif %}
 </form>
 {% endblock %}

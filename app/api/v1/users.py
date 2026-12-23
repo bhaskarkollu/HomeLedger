@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from app.api.v1._common import CRUD_ERRORS, out
 from app.core.deps import CtxDep, UserDep
+from app.core.util import user_timezone
 from app.services import users as users_service
 
 router = APIRouter(tags=["Users"])
@@ -21,6 +22,7 @@ def profile(doc: dict) -> dict[str, Any]:
         "name",
         "dob",
         "phone",
+        "timezone",
         "address",
         "employer",
         "profession",
@@ -34,6 +36,7 @@ def profile(doc: dict) -> dict[str, Any]:
     ]
     data = {k: doc.get(k) for k in keep}
     data["email"] = doc["auth"]["email"]
+    data["timezone"] = user_timezone(doc)  # their choice, or the household default
     return out(data)
 
 
@@ -45,7 +48,8 @@ async def me(user: UserDep) -> dict:
 @router.put(
     "/users/me",
     summary="Update my profile",
-    description="Any subset of profile fields: name, dob, phone, address{}, employer, "
+    description="Any subset of profile fields: name, dob, phone, timezone (IANA name such "
+    "as America/Chicago; all times are stored in UTC and shown in this zone), address{}, employer, "
     "profession, hobbies[], household_stores[], apparel_brands[], other_stores[], "
     "airlines[], places[], countries[], vacation_styles[].",
     responses=CRUD_ERRORS,

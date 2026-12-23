@@ -1,0 +1,26 @@
+{% set st = p.state %}
+<tr id="pay-{{ p.id }}" class="{{ 'row-due' if st == 'overdue' else '' }}">
+  <td>{{ p.kind|label }}</td>
+  <td class="payer"><strong>{{ p.payer }}</strong>{% if p.notes %}<br><span class="sub">{{ p.notes }}</span>{% endif %}</td>
+  <td class="num">{{ p.amount|money }}</td>
+  <td>Day {{ p.expected_day }} · {{ p.frequency|label }}{% if p.next_due %}<br><span class="sub">next {{ p.next_due|short }}</span>{% endif %}</td>
+  <td>{{ p.until_date|short if p.until_date else 'Ongoing' }}</td>
+  <td>{{ p.last_received_date|short if p.last_received_date else '—' }}</td>
+  <td>
+    {% if st == 'overdue' %}<span class="pill pill-bad">Due</span><br><span class="sub due">{{ p.cycle_due|short }} · {{ p.days_late }} d late</span>
+    {% elif st in ('pending', 'due_today', 'not_received') %}<span class="pill pill-warn">{{ p.state_label }}</span><br><span class="sub">for {{ p.cycle_due|short }}</span>
+    {% elif st == 'received' %}<span class="pill pill-ok">Received</span><br><span class="sub">{{ p.received_on|short }}</span>
+    {% else %}<span class="pill pill-muted">{{ p.state_label }}</span>{% endif %}
+  </td>
+  <td class="small">{% if p.alert_email %}Email{% endif %}{% if p.alert_email and p.alert_sms %} · {% endif %}{% if p.alert_sms %}SMS{% endif %}{% if not p.alert_email and not p.alert_sms %}<span class="sub">Off</span>{% endif %}</td>
+  <td class="row-actions">
+    {% if st in ('overdue', 'pending', 'due_today', 'not_received') %}
+      <button class="btn btn-sm btn-primary" hx-post="/payments/{{ p.id }}/received" hx-target="closest tr" hx-swap="outerHTML">Received</button>
+    {% endif %}
+    <div class="links">
+      {% if st in ('overdue', 'pending', 'due_today') %}<button class="btn-link" hx-post="/payments/{{ p.id }}/not-received" hx-target="closest tr" hx-swap="outerHTML">Not yet</button>{% endif %}
+      <button class="btn-link" hx-get="/payments/{{ p.id }}/row?edit=true" hx-target="closest tr" hx-swap="outerHTML" aria-label="Edit {{ p.payer }}">Edit</button>
+      <button class="btn-link danger" hx-post="/payments/{{ p.id }}/delete" hx-target="closest tr" hx-swap="outerHTML" hx-confirm="Delete {{ p.payer }}?" aria-label="Delete {{ p.payer }}">Delete</button>
+    </div>
+  </td>
+</tr>

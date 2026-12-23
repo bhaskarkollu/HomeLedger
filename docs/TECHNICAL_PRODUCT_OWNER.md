@@ -156,7 +156,23 @@ Eight containers. Seven come from the **app image** (role chosen by command): `w
 | Test / CI | GitHub Actions, service containers for Mongo, Postgres, Redis | `pytest -n auto` |
 | Home prod | `docker compose --profile prod up -d` behind Caddy TLS | DB ports not published |
 
-## 11. Implementation status (v0.2.0)
+## 11. Implementation status
+
+### v0.3.0 (Dec 22, 2026)
+
+| Feature | Where | Notes |
+| --- | --- | --- |
+| Totals check and repair | `app/ingest/totals.py`, `purchases.build_purchase` | Items vs subtotal, subtotal − coupons + tax + tip vs total, tax rate plausibility, paid vs total. OCR repair of one missing/misread figure (missing tax or total, misread subtotal, cash tendered). Multi-line tax (state + city) and taxable flags (`T`/`N`). Stored per purchase as `checks`, `totals_status`, `tax_rate`. |
+| Tax and coupon split | `totals.allocate` | Largest-remainder split exact to the cent; each item gets `tax`, `alloc_discount`, `net`; spend ledger uses `net`, so member/category spend includes tax. |
+| Card match both ways | `purchases.match_card_txn`, `statements._match` | ±1¢, ±3 days, same card or none; matching a later receipt removes the statement's own ledger row (no double count). |
+| Returnable now | `market.returnable_now`, `/returns/open` | In the household time zone (`APP_TIMEZONE`); every purchase line in its window is tracked, linked or not. |
+| Cheaper elsewhere | `market.py`, `matching.py`, sandbox `market` spider, `market_offers` | Active users only; hourly dispatch; identical = UPC/GTIN or model number or same-store SKU; similar = title overlap with brand/size/model guards. Identical and cheaper raises `price_match` once per store and price. |
+| Email/SMS | `notify.py`, `notifications` outbox | SMTP and Twilio, log-only when unset; idempotent per (user, channel, key); per-user switches; urgent kinds by SMS. Alerts emailed within 5 min; daily digest at `digest_hour`, weekly on `weekly_day`; return reminders 7, 2, 1 days and the last day. |
+| Incoming payments | `incoming.py`, `incoming_payments`, `incoming_cycles`, `/payments` | Monthly/quarterly/yearly, clamped to month end. Check on/after the due date, daily for `payment_followup_days` (7), then `overdue` (red Due on dashboard and table) + alert. Replies: signed email links (GET shows, POST confirms), IMAP replies (`[HL-CODE]`), Twilio webhook (signature verified), provider webhook (shared secret). |
+
+Deviation: SMS replies need a public URL for Twilio's webhook; on a home server without one, use the email links or the web page.
+
+### v0.2.0
 
 Last updated: 2026-12-18. All MVP epics (E1–E11) are implemented and covered by tests.
 

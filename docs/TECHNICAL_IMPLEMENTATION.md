@@ -801,3 +801,50 @@ On merge to `main`: tag image `homeledger:<sha>`; release tags `vX.Y.Z` push `la
 - **Tests:** `tests/unit` (parsers, rules, OCR fixture), `tests/integration` (API flows, browser-style form flows with cookies and CSRF origin check, seed). Integration tests need Postgres + Redis (`TEST_POSTGRES_DSN`, `TEST_REDIS_URL`); Mongo is mocked with mongomock-motor. Sandbox extractor tests live in `crawler_sandbox/test_extract.py`.
 - **Crawler sandbox:** `crawler_sandbox/runner.py` consumes `crawl:jobs` (consumer group `sandbox`, reclaims stale jobs after 30 min) and runs `scrapy crawl price|deals|receipt_link` subprocesses (Scrapy ≥ 2.13 `async start()`). `PublicOnlyMiddleware` blocks private/loopback/link-local targets. Results are validated by the pipeline and again by the app.
 - **Security headers:** `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`; cross-site form posts rejected by Origin check; cookies `SameSite=Lax`, `Secure` when `COOKIE_SECURE=true`.
+
+
+## 21. As built (v0.3.0)
+
+### 21.1 New modules
+
+| Module | Responsibility |
+| --- | --- |
+| `app/ingest/totals.py` | `reconcile()` checks and repairs receipt arithmetic; `allocate()` splits tax/coupons across lines exactly |
+| `app/services/matching.py` | Same-item vs similar-item scoring (GTIN, model codes, sizes, brand, title overlap) |
+| `app/services/market.py` | Active users, market-search dispatch, result handling, `price_match` alerts, best offer per purchase, returnable now |
+| `app/services/notify.py` | Outbox, SMTP/Twilio senders, preferences, alert delivery, daily/weekly digests |
+| `app/services/inbox.py` | IMAP reader for emailed YES/NO replies |
+| `app/services/incoming.py` | Incoming-payment schedule maths, cycles, prompts, confirmations, reply parsing, signed links |
+| `app/workers/tasks_notify.py` | Celery tasks `notify.*` (crawl queue) |
+| `crawler_sandbox/hlcrawl/spiders/market.py` | Search-page (JSON-LD/microdata) and Best Buy API product search |
+| `app/web/pages_incoming.py` | `/payments` editable table (HTMX rows), `/r/pay/{token}` confirm page, notification settings |
+
+### 21.2 Schedules (beat)
+
+| Task | When |
+| --- | --- |
+| `notify.market_search` | hourly at :20 |
+| `notify.deliver_alerts` | every 5 minutes |
+| `notify.digests` | hourly at :10 (sends at `digest_hour`, weekly on `weekly_day`) |
+| `notify.incoming_payments` | hourly at :15 (checks go out from `payment_prompt_hour`) |
+| `notify.poll_inbox` | every 5 minutes (only when IMAP is configured) |
+| `notify.retry_failed` | every 30 minutes, up to 5 attempts |
+
+### 21.3 Migration 0003
+
+`tracked_items` + `next_market_at`, `last_market_at`, `market_query`, `gtin`, `brand`, `model`, `line_no`; new `market_offers`; `alerts.notified_at`; new `incoming_payments`, `incoming_cycles` (both with the `updated_at` trigger). Config documents are upgraded in place to `version: 2` (return reminders become 7, 2, 1, 0 days and email alerts are switched on, unless an admin changed them).
+
+### 21.4 Rules worth knowing
+
+* A link in an email never changes data on GET (mail scanners open links); the page POSTs.
+* An SMS reply must come from the payment owner's phone; with several open checks it must carry the 6-character code.
+* A purchase edit keeps price history and offers: tracked rows are updated in place by `(purchase_id, line_no)`.
+* Totals that still don't add up after repair are kept as printed; the remainder goes to a line-0 ledger row and the purchase shows "check totals" with two fixes: trust the lines, or keep the printed total and work out the tax.
+
+### 21.5 Time zones (UTC storage, per-user display)
+
+* **Store UTC.** Timestamps come from `utcnow()`; Mongo (`tz_aware=True`) and Postgres `timestamptz` keep UTC. Calendar dates with no time of day (purchase date, return-by, due dates, birthdays) are stored as dates (Mongo: midnight UTC) and are never shifted.
+* **Per-user zone.** `users.timezone` (IANA name) is set at sign-up from the browser and editable in onboarding step 1, Profile and `PUT /users/me`; it falls back to `APP_TIMEZONE`.
+* **Request scope.** `deps._resolve_user` calls `set_timezone(...)`; `today()`, `local_now()` and the Jinja `date`/`when` filters then use the signed-in user's zone for the whole request.
+* **Jobs.** Jobs that serve many users run each user inside `with use_timezone(...)`: reminders, alert emails, digests (8 am local), incoming-payment checks (9 am local) and overdue marking, crawl results (owner's zone), emailed confirm links and SMS/email replies (owner's zone). Shared tracking (price checks, market search, expiring return items) uses `earliest_today()` (UTC−12), so an item is kept until its window has closed everywhere.
+* **API.** Responses carry UTC instants; screens and emails convert.

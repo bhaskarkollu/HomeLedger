@@ -9,6 +9,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.config import Settings, get_settings
 from app.core.errors import DomainError, Forbidden, Unauthorized
 from app.core.security import decode_access_token
+from app.core.util import set_timezone, user_timezone
 from app.db.files import FileStore
 from app.db.mongo import Mongo
 from app.db.postgres import Postgres
@@ -94,7 +95,10 @@ async def _resolve_user(request: Request, settings: Settings) -> CurrentUser | N
             user_doc, access, refresh = rotated
             request.state.auth_cookies = (access, refresh)
     if not user_doc or user_doc.get("disabled"):
+        set_timezone(None)
         return None
+    # Everything "today"/"now" and every time shown for this request is in their zone
+    set_timezone(user_timezone(user_doc))
     return CurrentUser(
         id=user_doc["user_id"],
         username=user_doc["username"],

@@ -9,6 +9,7 @@ from app.core.deps import WebAdminDep, WebUserDep
 from app.core.errors import DomainError
 from app.services import admin as admin_svc
 from app.services import alerts as alerts_svc
+from app.services import notify
 from app.services import plans as plans_svc
 from app.services import users as users_service
 from app.services import watchlist as watch_svc
@@ -214,6 +215,10 @@ async def profile_page(request: Request, user: WebUserDep):
             "doc": user.doc,
             "hobbies": HOBBIES,
             "vacation_styles": VACATION_STYLES,
+            "prefs": notify.prefs(user.doc),
+            "messages": await notify.outbox(request.app.state.ctx, user.id, 10),
+            "email_ready": notify.email_configured(request.app.state.ctx.settings),
+            "sms_ready": notify.sms_configured(request.app.state.ctx.settings),
         },
     )
 
@@ -272,8 +277,42 @@ async def admin_page(request: Request, user: WebAdminDep):
                 f"{k} = {v}" for k, v in config.merchant_categories.items()
             ),
             "feeds_text": "\n".join(str(u) for u in config.deal_feeds),
+            "sources_text": "\n".join(
+                ("" if src.enabled else "# ")
+                + f"{src.name} = "
+                + (f"api:{src.api}" if src.api else (src.search_url or ""))
+                for src in config.market.sources
+            ),
+            "outbox": await notify.outbox(ctx, None, 30),
+            "channels": {
+                "Email (SMTP)": notify.email_configured(ctx.settings),
+                "SMS (Twilio)": notify.sms_configured(ctx.settings),
+                "Email replies (IMAP)": bool(ctx.settings.imap_host),
+            },
+            "tz": ctx.settings.app_timezone,
         },
     )
+
+
+def _sources(text: str) -> list[dict]:
+    """'Name = https://shop.example/search?q={q}' or 'Name = api:bestbuy'; '#' disables."""
+    out = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        enabled = not line.startswith("#")
+        line = line.lstrip("# ").strip()
+        if "=" not in line:
+            continue
+        name, target = (x.strip() for x in line.split("=", 1))
+        if not name or not target:
+            continue
+        if target.startswith("api:"):
+            out.append({"name": name, "api": target[4:].strip(), "enabled": enabled})
+        else:
+            if "{q}" not in target or not target.startswith(("http://", "https://")):
+                raise ValueError(f"{name}: search URL must start with http(s) and contain {{q}}")
+            out.append({"name": name, "search_url": target, "enabled": enabled})
+    return out
 
 
 def _kv_lines(text: str, cast=str) -> dict:
@@ -310,6 +349,23 @@ async def admin_config_save(request: Request, user: WebAdminDep):
                 for k in ("return_days", "renewal_days", "event_days")
             },
             "flags": {k: form.get(f"flag_{k}") == "on" for k in current["flags"]},
+            "notifications": {
+                **current["notifications"],
+                "digest_hour": int(form.get("n_digest_hour", 8)),
+                "weekly_day": form.get("n_weekly_day", "mon"),
+                "payment_prompt_hour": int(form.get("n_payment_prompt_hour", 9)),
+                "payment_followup_days": int(form.get("n_payment_followup_days", 7)),
+                "active_user_days": int(form.get("n_active_user_days", 60)),
+            },
+            "market": {
+                **current["market"],
+                "interval_h": int(form.get("m_interval_h", 24)),
+                "final_days_interval_h": int(form.get("m_final_days_interval_h", 8)),
+                "similar_threshold": float(form.get("m_similar_threshold", 0.55)),
+                "similar_min_saving_pct": float(form.get("m_similar_min_saving_pct", 10)),
+                "max_results_per_source": int(form.get("m_max_results_per_source", 8)),
+                "sources": _sources(form.get("m_sources", "")),
+            },
         }
         await save_config(ctx.db, AppConfig.model_validate(data), user.id)
     except (ValueError, DomainError) as exc:
@@ -337,6 +393,11 @@ async def admin_run(request: Request, task: str, user: WebAdminDep):
         "reminders": "crawl.reminders",
         "deal_feeds": "crawl.dispatch_deal_feeds",
         "reconcile": "crawl.reconcile_ledger",
+        "market_search": "notify.market_search",
+        "deliver_alerts": "notify.deliver_alerts",
+        "digests": "notify.digests",
+        "incoming_payments": "notify.incoming_payments",
+        "poll_inbox": "notify.poll_inbox",
     }
     if task not in names:
         return _go("/admin", err="Unknown task")

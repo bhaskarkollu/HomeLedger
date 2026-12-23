@@ -38,6 +38,34 @@ class Settings(BaseSettings):
     seed_test_user: bool = True
     seed_demo_data: bool = True
 
+    # Time zone used for "today", return deadlines, digests and payment due dates
+    app_timezone: str = "UTC"
+    # Public URL used in email/SMS links (e.g. https://trackrwise.com)
+    public_base_url: str = "http://localhost:8000"
+
+    # Outgoing email (SMTP). Empty host = emails are only logged to the outbox.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = "HomeLedger <alerts@homeledger.local>"
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+
+    # Outgoing/incoming SMS (Twilio, your own account). Empty = SMS only logged.
+    twilio_account_sid: str = ""
+    twilio_auth_token: SecretStr = SecretStr("")
+    twilio_from: str = ""
+
+    # Email replies: IMAP mailbox that receives replies to alert emails (optional)
+    imap_host: str = ""
+    imap_port: int = 993
+    imap_user: str = ""
+    imap_password: SecretStr = SecretStr("")
+    imap_folder: str = "INBOX"
+    # Shared secret for POST /api/v1/inbound/email (mail-provider webhooks)
+    inbound_secret: SecretStr = SecretStr("")
+
     # Limits
     health_timeout_s: float = 2.0
     max_upload_mb: int = 20

@@ -55,7 +55,7 @@
   <a href="/purchases" class="tab{% if active == 'purchases' %} is-active{% endif %}">Purchases</a>
   <a href="/purchases#add" class="tab tab-add" aria-label="Add receipt"><span>+</span></a>
   <a href="/plans" class="tab{% if active in ('plans', 'watchlist') %} is-active{% endif %}">Plans</a>
-  <a href="/profile" class="tab{% if active in ('profile', 'family', 'spend', 'admin', 'alerts') %} is-active{% endif %}">More</a>
+  <a href="/profile" class="tab{% if active in ('profile', 'family', 'spend', 'admin', 'alerts', 'payments') %} is-active{% endif %}">More</a>
 </nav>
 {% else %}
   {% block public %}{% endblock %}

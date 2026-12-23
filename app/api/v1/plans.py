@@ -312,6 +312,18 @@ async def update_user(
     return {"ok": True}
 
 
+@admin.get("/outbox", summary="Recent emails and texts (all users)")
+async def admin_outbox(
+    _: AdminDep, ctx: CtxDep, limit: int = Query(100, le=500), kind: str | None = None
+) -> list:
+    from app.services import notify
+
+    rows = await notify.outbox(ctx, None, limit, kind)
+    for r in rows:
+        r.pop("html", None)
+    return out(rows)
+
+
 @admin.get("/stats", summary="System counts", responses=AUTH_ERRORS)
 async def stats(_: AdminDep, ctx: CtxDep) -> dict:
     return out(await admin_svc.stats(ctx))
@@ -324,7 +336,18 @@ async def stats(_: AdminDep, ctx: CtxDep) -> dict:
     responses=AUTH_ERRORS,
 )
 async def run_task(
-    task: Literal["dispatch_due", "ingest_results", "reminders", "deal_feeds", "reconcile"],
+    task: Literal[
+        "dispatch_due",
+        "ingest_results",
+        "reminders",
+        "deal_feeds",
+        "reconcile",
+        "market_search",
+        "deliver_alerts",
+        "digests",
+        "incoming_payments",
+        "poll_inbox",
+    ],
     _: AdminDep,
     ctx: CtxDep,
 ) -> dict:
@@ -334,5 +357,10 @@ async def run_task(
         "reminders": "crawl.reminders",
         "deal_feeds": "crawl.dispatch_deal_feeds",
         "reconcile": "crawl.reconcile_ledger",
+        "market_search": "notify.market_search",
+        "deliver_alerts": "notify.deliver_alerts",
+        "digests": "notify.digests",
+        "incoming_payments": "notify.incoming_payments",
+        "poll_inbox": "notify.poll_inbox",
     }[task]
     return {"job_id": await ctx.jobs.enqueue(name)}

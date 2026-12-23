@@ -1,0 +1,38 @@
+{% extends "email/_layout.html" %}
+{% block body %}
+<h2 style="margin:0 0 4px;font-size:18px">Good morning{% if user.name %}, {{ user.name.split()[0] }}{% endif %}</h2>
+<p style="margin:0 0 16px;color:#4B5563">{{ today.strftime('%A, %B %-d') }} · {{ returns_count }} purchase{{ 's' if returns_count != 1 }} still returnable ({{ money(returns_value) }})</p>
+
+{% if payments.overdue %}
+<h3 style="margin:16px 0 6px;font-size:15px;color:#B91C1C">Payments overdue</h3>
+{% for c in payments.overdue %}<p style="margin:0 0 4px">{{ c.kind|label }} from {{ c.payer }} · {{ money(c.amount) }} · expected {{ c.due_date.strftime('%b %-d') }}</p>{% endfor %}
+{% endif %}
+{% if payments.awaiting %}
+<h3 style="margin:16px 0 6px;font-size:15px">Did these arrive?</h3>
+{% for c in payments.awaiting %}<p style="margin:0 0 4px">{{ c.kind|label }} from {{ c.payer }} · {{ money(c.amount) }} · {{ c.due_date.strftime('%b %-d') }}</p>{% endfor %}
+<p style="margin:4px 0 0"><a href="{{ base_url }}/payments" style="color:#0F766E">Confirm in HomeLedger</a></p>
+{% endif %}
+
+{% if returns_closing %}
+<h3 style="margin:16px 0 6px;font-size:15px">Return windows closing this week</h3>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
+{% for p in returns_closing %}<tr>
+  <td style="padding:6px 0;border-top:1px solid #F3F4F6"><a href="{{ base_url }}/purchases/{{ p.id }}" style="color:#111827;font-weight:600;text-decoration:none">{{ p['items'][0].name if p['items'] else p.store }}</a><br><span style="color:#4B5563">{{ p.store }} · {{ money(p.paid) }}{% if p.best_offer %} · <span style="color:#0F766E">{{ money(p.best_offer.price) }} at {{ p.best_offer.retailer }}</span>{% endif %}</span></td>
+  <td align="right" style="padding:6px 0;border-top:1px solid #F3F4F6;{{ 'color:#B91C1C;font-weight:600' if p.days_left <= 1 else '' }}">{{ 'last day' if p.days_left == 0 else ('tomorrow' if p.days_left == 1 else p.days_left ~ ' days') }}</td>
+</tr>{% endfor %}</table>
+{% endif %}
+
+{% if cheaper %}
+<h3 style="margin:16px 0 6px;font-size:15px">Cheaper elsewhere while you can still return</h3>
+{% for p in cheaper %}<p style="margin:0 0 4px">{{ p.best_offer.item_title }}: you paid {{ money(p.best_offer.baseline_price) }}, <a href="{{ p.best_offer.url }}" style="color:#0F766E">{{ money(p.best_offer.price) }} at {{ p.best_offer.retailer }}</a> ({{ 'same item' if p.best_offer.match == 'identical' else 'similar' }})</p>{% endfor %}
+{% endif %}
+{% if similar %}
+<h3 style="margin:16px 0 6px;font-size:15px">Similar items for less</h3>
+{% for s in similar %}<p style="margin:0 0 4px">{{ s.item_title }} ({{ money(s.baseline_price) }}) → <a href="{{ s.url }}" style="color:#0F766E">{{ s.title }}</a>, {{ money(s.price) }} at {{ s.retailer }}</p>{% endfor %}
+{% endif %}
+{% if alerts %}
+<h3 style="margin:16px 0 6px;font-size:15px">New since yesterday</h3>
+{% for a in alerts %}<p style="margin:0 0 4px"><strong>{{ a.title }}</strong><br><span style="color:#4B5563">{{ a.body }}</span></p>{% endfor %}
+{% endif %}
+<p style="margin:20px 0 0"><a href="{{ base_url }}/" style="display:inline-block;background:#0F766E;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Open dashboard</a></p>
+{% endblock %}

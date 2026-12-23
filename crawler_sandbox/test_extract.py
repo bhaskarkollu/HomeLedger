@@ -63,3 +63,38 @@ def test_ssrf_guard_blocks_private_hosts() -> None:
     assert not is_public_host("127.0.0.1")
     assert not is_public_host("10.1.2.3")
     assert not is_public_host("169.254.169.254")
+
+
+SEARCH_PAGE = """<html><head><script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [
+  {"@type": "ListItem", "position": 1, "item": {"@type": "Product",
+    "name": "Sony WH1000XM5 Headphones", "url": "/p/1", "mpn": "WH1000XM5",
+    "gtin13": "4548736132610", "brand": {"@type": "Brand", "name": "Sony"},
+    "offers": {"@type": "Offer", "price": "329.00", "priceCurrency": "USD",
+               "availability": "https://schema.org/InStock"}}},
+  {"@type": "ListItem", "position": 2, "url": "/p/2"}
+]}</script></head><body></body></html>"""
+
+
+def test_extract_products_from_search_page() -> None:
+    from hlcrawl.extract import extract_products
+
+    found, follow = extract_products(SEARCH_PAGE, "https://shop.example/search?q=sony")
+    assert len(found) == 1
+    p = found[0]
+    assert p["url"] == "https://shop.example/p/1" and str(p["price"]) == "329.00"
+    assert p["gtin"] == "4548736132610" and p["mpn"] == "WH1000XM5" and p["brand"] == "Sony"
+    assert follow == ["https://shop.example/p/2"]
+
+
+def test_bestbuy_search_url_and_parse() -> None:
+    from hlcrawl.spiders.market import bestbuy_offers, bestbuy_search
+
+    url = bestbuy_search({"query": "Sony WH-1000XM5 headphones"}, "KEY", 5)
+    assert "search=Sony" in url and "search=headphones" in url and "pageSize=5" in url
+    assert "upc=123" in bestbuy_search({"gtin": "123"}, "KEY", 5)
+    offers = bestbuy_offers(
+        {"products": [{"sku": 1, "name": "Sony X", "salePrice": 299.99, "url": "https://bb/1",
+                       "upc": "4548736132610", "modelNumber": "WH1000XM5"}]}
+    )  # fmt: skip
+    assert offers[0]["price"] == "299.99" and offers[0]["mpn"] == "WH1000XM5"

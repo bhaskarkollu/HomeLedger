@@ -8,6 +8,7 @@ services:
     volumes: ["./app:/srv/app", "./alembic:/srv/alembic"]
     environment:
       LOG_JSON: "false"
+    ports: !override ["127.0.0.1:8001:8000"]
 
   worker-ocr:
     volumes: ["./app:/srv/app"]
@@ -26,10 +27,10 @@ services:
     volumes: ["./app:/srv/app", "./alembic:/srv/alembic"]
 
   mongo:
-    ports: ["127.0.0.1:27017:27017"]
+    ports: ["127.0.0.1:27018:27017"]
 
   postgres:
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:5433:5432"]
 
   redis:
-    ports: ["127.0.0.1:6379:6379"]
+    ports: ["127.0.0.1:6380:6379"]

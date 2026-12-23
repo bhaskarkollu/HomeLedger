@@ -18,6 +18,18 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("username", ASCENDING)], unique=True, name="uniq_username"),
         IndexModel([("user_id", ASCENDING)], unique=True, sparse=True, name="uniq_user_id"),
         IndexModel([("family.linked_user_id", ASCENDING)], sparse=True, name="family_linked"),
+        IndexModel([("last_login_at", DESCENDING)], name="last_login"),
+        IndexModel([("phone_e164", ASCENDING)], sparse=True, name="phone_e164"),
+    ],
+    "notifications": [
+        IndexModel(
+            [("user_id", ASCENDING), ("channel", ASCENDING), ("dedupe_key", ASCENDING)],
+            unique=True,
+            name="uniq_user_channel_key",
+        ),
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
+        IndexModel([("status", ASCENDING), ("created_at", ASCENDING)], name="status_created"),
+        IndexModel([("ref.reply_code", ASCENDING)], sparse=True, name="reply_code"),
     ],
     "purchasehistory": [
         IndexModel([("user_id", ASCENDING), ("purchased_at", DESCENDING)], name="user_date"),

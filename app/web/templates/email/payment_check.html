@@ -1,0 +1,11 @@
+{% extends "email/_layout.html" %}
+{% block body %}
+<h2 style="margin:0 0 8px;font-size:18px">{% if first %}Did you receive {{ what }}?{% else %}Still waiting on {{ what }}?{% endif %}</h2>
+<p style="margin:0 0 16px;color:#374151">It was expected on {{ c.due_date.strftime('%A, %B %-d') }}{% if late > 0 %} ({{ late }} day{{ 's' if late != 1 }} ago){% endif %}.
+{% if not first %} We'll ask once a day for a week, then show it as <strong style="color:#B91C1C">Due</strong> on your dashboard.{% endif %}</p>
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+  <td style="padding-right:8px"><a href="{{ yes }}" style="display:inline-block;background:#0F766E;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Yes, received</a></td>
+  <td><a href="{{ no }}" style="display:inline-block;background:#fff;color:#111827;border:1px solid #D1D5DB;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Not yet</a></td>
+</tr></table>
+<p style="margin:16px 0 0;font-size:13px;color:#4B5563">Or reply to this email with <strong>YES</strong> or <strong>NO</strong>. Reference {{ c.reply_code }}.</p>
+{% endblock %}

@@ -5,13 +5,20 @@ The app never contacts retailers. It claims due tracked items, publishes jobs on
 """
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 import structlog
 from pydantic import ValidationError
 
 from app.core.context import Ctx
-from app.core.util import to_mongo, today, utcnow
+from app.core.util import (
+    earliest_today,
+    local_day_start_utc,
+    to_mongo,
+    today,
+    use_timezone,
+    utcnow,
+)
 from app.crawl.contracts import (
     APP_GROUP,
     JOBS_STREAM,
@@ -24,6 +31,7 @@ from app.crawl.contracts import (
 from app.db.mongo import DEALS
 from app.services import alerts
 from app.services.app_config import AppConfig, get_config
+from app.services.users import timezone_of
 
 log = structlog.get_logger("crawl")
 
@@ -32,6 +40,7 @@ UPDATE tracked_items SET next_check_at = now() + interval '15 minutes'
 WHERE id IN (
   SELECT id FROM tracked_items
   WHERE active AND url IS NOT NULL AND next_check_at <= now()
+    AND (kind <> 'return' OR return_by >= CAST(:earliest AS date))
   ORDER BY next_check_at
   LIMIT :n FOR UPDATE SKIP LOCKED)
 RETURNING id, url, retailer_domain, needs_js, api_source, sku
@@ -59,12 +68,14 @@ async def dispatch_due(ctx: Ctx) -> int:
     if not config.flags.price_tracking:
         return 0
     await ensure_streams(ctx)
-    rows = await ctx.pg.all(CLAIM_SQL, n=ctx.settings.crawl_batch_size)
+    rows = await ctx.pg.all(CLAIM_SQL, n=ctx.settings.crawl_batch_size, earliest=earliest_today())
     if not rows:
         return 0
     items = []
     for r in rows:
         try:
+            if not r["url"]:
+                continue
             items.append(
                 JobItem(
                     tracked_item_id=str(r["id"]),
@@ -148,6 +159,20 @@ async def ingest_results(ctx: Ctx, max_messages: int = 500, block_ms: int = 1000
 
 
 async def handle_result(ctx: Ctx, result: CrawlResultV1, config: AppConfig) -> None:
+    """Apply one sandbox result, in the time zone of the user who owns the item."""
+    owner = None
+    if result.tracked_item_id:
+        row = await ctx.pg.one(
+            "SELECT user_id FROM tracked_items WHERE id = CAST(:i AS uuid)",
+            i=result.tracked_item_id,
+        )
+        owner = row["user_id"] if row else None
+    tz = await timezone_of(ctx.db, owner) if owner else None
+    with use_timezone(tz):
+        await _handle_result(ctx, result, config)
+
+
+async def _handle_result(ctx: Ctx, result: CrawlResultV1, config: AppConfig) -> None:
     if result.kind == "receipt_link":
         from app.services import receipts
 
@@ -160,6 +185,11 @@ async def handle_result(ctx: Ctx, result: CrawlResultV1, config: AppConfig) -> N
         return
     if result.kind == "deal_feed":
         await store_deals(ctx, result)
+        return
+    if result.kind == "market":
+        from app.services import market
+
+        await market.handle_result(ctx, result, config)
         return
     if not result.tracked_item_id:
         return
@@ -206,7 +236,7 @@ async def handle_result(ctx: Ctx, result: CrawlResultV1, config: AppConfig) -> N
                 str(item["id"]),
                 f"Price tracking paused for {item['title']}",
                 "The store page has no readable price. Add prices by hand or try another link.",
-                datetime.combine(today(), datetime.min.time(), tzinfo=UTC),
+                local_day_start_utc(today()),
                 "/watchlist",
             )
 

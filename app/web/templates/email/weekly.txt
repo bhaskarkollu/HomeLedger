@@ -1,0 +1,17 @@
+HomeLedger · your week
+{{ money(spend_total) }} spent in the last 7 days; {{ returns_count }} purchase(s) still returnable ({{ money(returns_value) }})
+{% for r in spend_by_category %}- {{ r.category }}: {{ money(r.total) }}
+{% endfor %}{% if payments.overdue %}
+PAYMENTS OVERDUE
+{% for c in payments.overdue %}- {{ c.kind }} from {{ c.payer }}, {{ money(c.amount) }}, expected {{ c.due_date.strftime('%b %-d') }}
+{% endfor %}{% endif %}{% if received_week %}
+RECEIVED THIS WEEK
+{% for c in received_week %}- {{ c.kind }} from {{ c.payer }}, {{ money(c.received_amount or c.amount) }}
+{% endfor %}{% endif %}{% if payments_next %}
+EXPECTED IN THE NEXT 7 DAYS
+{% for e in payments_next %}- {{ e.kind }} from {{ e.payer }}, {{ money(e.amount) }}, {{ e.due_date.strftime('%a %b %-d') }}
+{% endfor %}{% endif %}{% if returns_closing %}
+RETURN WINDOWS CLOSING SOON
+{% for p in returns_closing %}- {{ p['items'][0].name if p['items'] else p.store }} ({{ p.store }}), by {{ p.return_by.strftime('%b %-d') }}
+{% endfor %}{% endif %}
+Open: {{ base_url }}/

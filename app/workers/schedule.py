@@ -14,4 +14,13 @@ BEAT_SCHEDULE: dict[str, dict[str, Any]] = {
     "alerts-reminders": {"task": "crawl.reminders", "schedule": crontab(minute=5)},
     "ledger-reconcile": {"task": "crawl.reconcile_ledger", "schedule": crontab(hour=2, minute=0)},
     "ocr-heartbeat": {"task": "ocr.ping", "schedule": 600.0},
+    # Active users: market search for items still in their return window + watchlist
+    "market-search": {"task": "notify.market_search", "schedule": crontab(minute=20)},
+    # Email / SMS
+    "notify-alerts": {"task": "notify.deliver_alerts", "schedule": 300.0},
+    "notify-digests": {"task": "notify.digests", "schedule": crontab(minute=10)},
+    "notify-retry": {"task": "notify.retry_failed", "schedule": 1800.0},
+    "notify-inbox": {"task": "notify.poll_inbox", "schedule": 300.0},
+    # Recurring incoming payments: cycles, daily "did you receive it?" checks, overdue
+    "incoming-payments": {"task": "notify.incoming_payments", "schedule": crontab(minute=15)},
 }

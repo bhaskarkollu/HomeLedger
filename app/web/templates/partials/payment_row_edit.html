@@ -1,0 +1,33 @@
+{% set pid = p.id or 'new' %}{% set errors = errors or {} %}
+<tr id="pay-{{ pid }}" class="editing">
+  <td><label class="sr-only" for="k-{{ pid }}">Type</label>
+    <select id="k-{{ pid }}" class="input" name="kind">{% for k in kinds %}<option value="{{ k }}" {% if (p.kind or 'rent') == k %}selected{% endif %}>{{ k|label }}</option>{% endfor %}</select></td>
+  <td><label class="sr-only" for="f-{{ pid }}">From</label>
+    <input id="f-{{ pid }}" class="input {{ 'invalid' if errors.payer }}" name="payer" value="{{ p.payer or '' }}" placeholder="Tenant, bank, client…" required style="min-width:150px">
+    <input class="input" name="notes" value="{{ p.notes or '' }}" placeholder="Notes" aria-label="Notes" style="margin-top:4px;min-width:150px">
+    {% if errors.payer %}<span class="sub due">{{ errors.payer }}</span>{% endif %}</td>
+  <td><label class="sr-only" for="a-{{ pid }}">Amount</label>
+    <input id="a-{{ pid }}" class="input num {{ 'invalid' if errors.amount }}" name="amount" inputmode="decimal" value="{{ p.amount or '' }}" placeholder="0.00" style="width:100px" required></td>
+  <td><div class="btn-row" style="gap:4px;flex-wrap:nowrap">
+    <label class="sr-only" for="d-{{ pid }}">Day of month</label>
+    <input id="d-{{ pid }}" class="input {{ 'invalid' if errors.expected_day }}" name="expected_day" type="number" min="1" max="31" value="{{ p.expected_day or 1 }}" style="width:64px" title="Day of the month">
+    <label class="sr-only" for="q-{{ pid }}">Frequency</label>
+    <select id="q-{{ pid }}" class="input" name="frequency" style="width:auto">{% for f in frequencies %}<option value="{{ f }}" {% if (p.frequency or 'monthly') == f %}selected{% endif %}>{{ f|label }}</option>{% endfor %}</select></div>
+    <label class="sub" for="s-{{ pid }}">From</label> <input id="s-{{ pid }}" class="input" name="start_date" type="date" value="{{ p.start_date|date('%Y-%m-%d') if p.start_date else '' }}" style="width:140px"></td>
+  <td><label class="sr-only" for="u-{{ pid }}">Until</label>
+    <input id="u-{{ pid }}" class="input {{ 'invalid' if errors.until_date }}" name="until_date" type="date" value="{{ p.until_date|date('%Y-%m-%d') if p.until_date else '' }}" style="width:140px"></td>
+  <td><label class="sr-only" for="l-{{ pid }}">Last received</label>
+    <input id="l-{{ pid }}" class="input" name="last_received_date" type="date" value="{{ p.last_received_date|date('%Y-%m-%d') if p.last_received_date else '' }}" style="width:140px"></td>
+  <td>{% if error %}<span class="sub due" role="alert">{{ error }}</span>{% endif %}</td>
+  <td><label class="check small"><input type="checkbox" name="alert_email" value="true" {% if p.alert_email in (True, 'true', 'on') %}checked{% endif %}> Email</label>
+    <label class="check small"><input type="checkbox" name="alert_sms" value="true" {% if p.alert_sms in (True, 'true', 'on') %}checked{% endif %}> SMS</label></td>
+  <td><div class="btn-row" style="gap:4px;flex-wrap:nowrap">
+    {% if pid == 'new' %}
+      <button class="btn btn-sm btn-primary" hx-post="/payments" hx-include="closest tr" hx-target="closest tr" hx-swap="outerHTML">Save</button>
+      <button class="btn-link small" hx-get="/payments/new-row?cancel=true" hx-target="closest tr" hx-swap="outerHTML">Cancel</button>
+    {% else %}
+      <button class="btn btn-sm btn-primary" hx-post="/payments/{{ pid }}" hx-include="closest tr" hx-target="closest tr" hx-swap="outerHTML">Save</button>
+      <button class="btn-link small" hx-get="/payments/{{ pid }}/row" hx-target="closest tr" hx-swap="outerHTML">Cancel</button>
+    {% endif %}
+  </div></td>
+</tr>

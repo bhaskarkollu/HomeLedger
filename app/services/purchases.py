@@ -15,6 +15,8 @@ from app.core.errors import NotFound, ValidationFailed
 from app.core.util import as_date, from_mongo, money, oid, to_mongo, today, utcnow
 from app.db.mongo import PURCHASES
 from app.db.postgres import Postgres, q_all, q_exec
+from app.ingest.totals import allocate
+from app.ingest.totals import reconcile as reconcile_totals
 from app.services.app_config import CATEGORIES, AppConfig
 
 PAYMENT_MODES = ["card", "cash", "wallet", "gift_card", "other"]
@@ -78,6 +80,7 @@ def build_purchase(
                 if raw.get("member_id")
                 else owner,
                 "url": (raw.get("url") or "").strip() or None,
+                "taxable": str(raw.get("taxable", True)).lower() not in ("false", "0", "no", "off"),
             }
         )
         gross += (qty * unit).quantize(Decimal("0.01"))
@@ -101,8 +104,6 @@ def build_purchase(
         )
         gross += paid
 
-    tax = money(data.get("tax")) or Decimal("0.00")
-    tip = money(data.get("tip")) or Decimal("0.00")
     net_lines = sum((i["paid"] for i in items), Decimal("0.00")) + sum(
         (f["paid"] for f in food_items), Decimal("0.00")
     )
@@ -110,15 +111,44 @@ def build_purchase(
     receipt_discount = abs(money(data.get("discount_total")) or Decimal("0.00"))
     extra = receipt_discount - item_discounts if receipt_discount > item_discounts else Decimal(0)
     discounts = item_discounts + extra
-    subtotal = money(data.get("subtotal"), None) or gross
-    if items or food_items:
-        computed_total = (net_lines - extra + tax + tip).quantize(Decimal("0.01"))
-    else:
-        computed_total = (subtotal - discounts + tax + tip).quantize(Decimal("0.01"))
-    total = money(data.get("total"), None) or computed_total
-    if not items and not food_items and total <= 0:
+    has_lines = bool(items or food_items)
+    taxable_mask = [i["taxable"] for i in items]
+    taxable_base = (
+        sum((i["paid"] for i in items if i["taxable"]), Decimal("0.00"))
+        if items and not all(taxable_mask)
+        else None
+    )
+    rec = reconcile_totals(
+        net_lines,
+        has_items=has_lines,
+        subtotal=money(data.get("subtotal"), None)
+        if not has_lines or data.get("subtotal")
+        else None,
+        receipt_discount=extra,
+        tax=money(data.get("tax"), None),
+        tip=money(data.get("tip"), None),
+        total=money(data.get("total"), None),
+        paid=money(data.get("paid"), None),
+        taxable_base=taxable_base,
+    )
+    tax = rec.tax or Decimal("0.00")
+    tip = rec.tip or Decimal("0.00")
+    subtotal = rec.subtotal if rec.subtotal is not None else gross
+    total = rec.total if rec.total is not None else Decimal("0.00")
+    if not has_lines and total <= 0:
         raise ValidationFailed("Add at least one item or a total amount")
-    paid_total = money(data.get("paid"), None) or total
+    paid_total = rec.paid if rec.paid is not None else total
+
+    # Spread tax and receipt-level discounts over the item lines (exact to the cent), so
+    # spend per family member and category includes their share of tax and coupons.
+    if items:
+        amounts = [i["paid"] for i in items]
+        tax_shares = allocate(amounts, tax, taxable_mask)
+        disc_shares = allocate(amounts, extra)
+        for item, t_share, d_share in zip(items, tax_shares, disc_shares, strict=True):
+            item["tax"] = t_share
+            item["alloc_discount"] = d_share
+            item["net"] = (item["paid"] - d_share + t_share).quantize(Decimal("0.01"))
 
     return_days = data.get("return_days")
     return_by = as_date(data.get("return_by"))
@@ -132,7 +162,7 @@ def build_purchase(
     last4 = "".join(ch for ch in str(data.get("card_last4") or "") if ch.isdigit())[-4:] or None
 
     flags = []
-    if items and abs(computed_total - total) > Decimal("0.05"):
+    if has_lines and any(c.code in ("total", "items_subtotal") and not c.ok for c in rec.checks):
         flags.append("totals_mismatch")
 
     return {
@@ -147,10 +177,15 @@ def build_purchase(
         "category": default_category,
         "items": items,
         "food_items": food_items,
+        "gross": gross,
         "subtotal": subtotal,
         "tax": tax,
+        "tax_rate": rec.tax_rate,
         "tip": tip,
         "discount_total": discounts,
+        "receipt_discount": extra,
+        "checks": rec.checks_json(),
+        "totals_status": rec.status,
         "total": total,
         "paid": paid_total,
         "currency": data.get("currency") or "USD",
@@ -186,18 +221,19 @@ def ledger_lines(purchase_id: str, p: dict[str, Any]) -> list[dict[str, Any]]:
         return lines
     allocated = Decimal("0.00")
     for item in p["items"]:
+        amount = item.get("net", item["paid"])  # includes the line's share of tax and coupons
         lines.append(
             {
                 **base,
                 "line_no": item["line_no"],
                 "member_id": item["member_id"],
                 "category": item["category"],
-                "amount": item["paid"],
+                "amount": amount,
             }
         )
-        allocated += item["paid"]
+        allocated += amount
     remainder = (p["paid"] - allocated).quantize(Decimal("0.01"))
-    if remainder != 0:  # tax, tip, receipt-level discounts
+    if remainder != 0:  # tip, split tender, or totals that don't reconcile
         lines.append(
             {
                 **base,
@@ -227,30 +263,66 @@ async def project(pg: Postgres, purchase_id: str, p: dict[str, Any]) -> None:
         )
         for line in ledger_lines(purchase_id, p):
             await q_exec(conn, INSERT_LINE, **line)
-        await q_exec(
-            conn,
-            """UPDATE tracked_items SET active=false, updated_at=now()
-                              WHERE purchase_id=:r AND kind='return'""",
-            r=purchase_id,
-        )
-        if p["kind"] == "retail" and p.get("return_by") and not p.get("kept"):
-            for item in p["items"]:
-                if item.get("url"):
-                    await q_exec(
-                        conn,
-                        """INSERT INTO tracked_items (user_id, member_id, kind, title, url,
-                               retailer_domain, sku, baseline_price, purchase_id, return_by)
-                           VALUES (:u, :m, 'return', :t, :url, :d, :sku, :b, :r, :rb)""",
-                        u=p["user_id"],
-                        m=item["member_id"],
-                        t=item["name"],
-                        url=item["url"],
-                        d=_domain(item["url"]),
-                        sku=item.get("sku"),
-                        b=(item["paid"] / item["qty"]).quantize(Decimal("0.01")),
-                        r=purchase_id,
-                        rb=p["return_by"],
-                    )
+        await sync_return_tracking(conn, purchase_id, p)
+
+
+async def sync_return_tracking(conn, purchase_id: str, p: dict[str, Any]) -> None:
+    """One tracked item per purchase line while it can still be returned.
+
+    Lines with a product link also get price checks on that page; every line gets a
+    market search (same or similar product elsewhere). Rows are updated in place by
+    (purchase_id, line_no) so price history and market offers survive edits."""
+    returnable = (
+        p["kind"] == "retail"
+        and p.get("return_by")
+        and not p.get("kept")
+        and p["return_by"] >= today()
+    )
+    keep: list[int] = []
+    if returnable:
+        for item in p["items"]:
+            fields = {
+                "u": p["user_id"],
+                "m": item["member_id"],
+                "t": item["name"],
+                "url": item.get("url"),
+                "d": _domain(item["url"]) if item.get("url") else None,
+                "sku": item.get("sku") or item.get("item_number"),
+                "b": (item["paid"] / (item["qty"] or 1)).quantize(Decimal("0.01")),
+                "r": purchase_id,
+                "rb": p["return_by"],
+                "ln": item["line_no"],
+                "q": item["name"],
+            }
+            updated = await q_all(
+                conn,
+                """UPDATE tracked_items SET member_id=:m, title=:t, url=:url,
+                       retailer_domain=:d, sku=:sku, baseline_price=:b, return_by=:rb,
+                       market_query=:q, active=true,
+                       next_check_at = CASE WHEN url IS DISTINCT FROM :url THEN now()
+                                            ELSE next_check_at END
+                   WHERE purchase_id=:r AND kind='return' AND line_no=:ln AND user_id=:u
+                   RETURNING id""",
+                **fields,
+            )
+            if not updated:
+                await q_exec(
+                    conn,
+                    """INSERT INTO tracked_items (user_id, member_id, kind, title, url,
+                           retailer_domain, sku, baseline_price, purchase_id, return_by,
+                           line_no, market_query)
+                       VALUES (:u, :m, 'return', :t, :url, :d, :sku, :b, :r, :rb, :ln, :q)""",
+                    **fields,
+                )
+            keep.append(item["line_no"])
+    await q_exec(
+        conn,
+        """UPDATE tracked_items SET active=false
+           WHERE purchase_id=:r AND kind='return' AND active
+             AND (line_no IS NULL OR NOT (line_no = ANY(:keep)))""",
+        r=purchase_id,
+        keep=keep,
+    )
 
 
 def _domain(url: str) -> str | None:
@@ -278,7 +350,87 @@ async def create(
     except Exception:
         await db[PURCHASES].delete_one({"_id": doc["_id"]})
         raise
+    match = await match_card_txn(pg, purchase_id, p)
+    if match and not p.get("card_last4") and match.get("card_last4"):
+        await db[PURCHASES].update_one(
+            {"_id": doc["_id"]}, {"$set": {"card_last4": match["card_last4"]}}
+        )
+        doc["card_last4"] = match["card_last4"]
     return serialize(doc)
+
+
+MATCH_SQL = """
+UPDATE card_transactions SET matched_purchase_id = :r
+WHERE id = (
+  SELECT id FROM card_transactions
+  WHERE user_id = :u AND matched_purchase_id IS NULL
+    AND amount BETWEEN CAST(:lo AS numeric) AND CAST(:hi AS numeric)
+    AND txn_date BETWEEN CAST(:d1 AS date) AND CAST(:d2 AS date)
+    AND (CAST(:l4 AS text) IS NULL OR card_last4 = CAST(:l4 AS text))
+  ORDER BY abs(txn_date - CAST(:d AS date)), id
+  LIMIT 1 FOR UPDATE SKIP LOCKED)
+RETURNING id, card_last4, txn_date, merchant, amount
+"""
+
+
+async def match_card_txn(pg: Postgres, purchase_id: str, p: dict[str, Any]) -> dict | None:
+    """Link a new purchase to an unmatched card-statement line (same amount ±1¢, ±3 days,
+    same card if known) and drop that line's own ledger row so it isn't counted twice."""
+    if p.get("payment_mode") not in ("card", "wallet", "other") or not p.get("paid"):
+        return None
+    d = p["purchased_at"]
+    async with pg.tx() as conn:
+        rows = await q_all(
+            conn,
+            MATCH_SQL,
+            r=purchase_id,
+            u=p["user_id"],
+            lo=p["paid"] - Decimal("0.01"),
+            hi=p["paid"] + Decimal("0.01"),
+            d1=d - timedelta(days=3),
+            d2=d + timedelta(days=3),
+            d=d,
+            l4=p.get("card_last4"),
+        )
+        if not rows:
+            return None
+        await q_exec(
+            conn,
+            "DELETE FROM spend_ledger WHERE source='statement' AND source_ref=:t",
+            t=str(rows[0]["id"]),
+        )
+    return rows[0]
+
+
+async def card_match_for(pg: Postgres, purchase_id: str) -> dict | None:
+    return await pg.one(
+        """SELECT t.id, t.card_last4, t.txn_date, t.merchant, t.amount, s.issuer, s.nickname
+           FROM card_transactions t LEFT JOIN card_statements s ON s.id = t.statement_id
+           WHERE t.matched_purchase_id = :r LIMIT 1""",
+        r=purchase_id,
+    )
+
+
+async def fix_totals(
+    db: AsyncIOMotorDatabase,
+    pg: Postgres,
+    user_id: str,
+    purchase_id: str,
+    mode: str,
+    config: AppConfig,
+    member_ids: list[str],
+) -> dict:
+    """Resolve a totals warning: 'computed' trusts the item lines and tax (total and paid
+    are recalculated); 'tax' trusts the printed total and works the tax out from it."""
+    existing = serialize(await _get_raw(db, user_id, purchase_id))
+    if mode == "computed":
+        data: dict[str, Any] = {"total": None, "paid": None, "subtotal": None}
+    elif mode == "tax":
+        data = {"tax": None, "subtotal": None, "total": str(existing["total"])}
+        data["paid"] = str(existing["paid"]) if existing["paid"] <= existing["total"] else None
+    else:
+        raise ValidationFailed("mode must be computed or tax")
+    return await update(db, pg, user_id, purchase_id, data, config, member_ids)
 
 
 async def update(
@@ -296,6 +448,8 @@ async def update(
     for key in ("subtotal", "total", "paid"):
         if data.get(key) in (None, ""):
             merged.pop(key, None)
+    if "tax" in data and data["tax"] in (None, ""):
+        merged.pop("tax", None)
     if ("purchased_at" in data or "return_days" in data) and not data.get("return_by"):
         merged.pop("return_by", None)
     p = build_purchase(user_id, merged, config, member_ids)
@@ -415,10 +569,12 @@ async def open_returns(
         return []
     ids = [p["id"] for p in purchases]
     rows = await pg.all(
-        """SELECT t.purchase_id, t.title, t.baseline_price,
+        """SELECT t.id, t.purchase_id, t.title, t.url, t.line_no, t.baseline_price,
                   (SELECT price FROM price_observations o WHERE o.tracked_item_id = t.id
                    AND o.price IS NOT NULL ORDER BY observed_at DESC LIMIT 1) AS current_price
-           FROM tracked_items t WHERE t.kind='return' AND t.purchase_id = ANY(:ids)""",
+           FROM tracked_items t WHERE t.kind='return' AND t.active
+             AND t.purchase_id = ANY(:ids)
+           ORDER BY t.url IS NULL, t.line_no""",
         ids=ids,
     )
     by_purchase: dict[str, list[dict]] = {}

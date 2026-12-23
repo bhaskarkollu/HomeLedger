@@ -141,3 +141,96 @@ def _brand(product: dict) -> str | None:
     if isinstance(b, dict):
         return b.get("name")
     return b if isinstance(b, str) else None
+
+
+def _gtin(product: dict) -> str | None:
+    for key in ("gtin13", "gtin12", "gtin14", "gtin8", "gtin", "upc"):
+        value = product.get(key)
+        if value:
+            return str(value)[:20]
+    return None
+
+
+def extract_products(html: str, url: str, limit: int = 8) -> tuple[list[dict], list[str]]:
+    """Products on a search/listing page, from JSON-LD and microdata only.
+
+    Returns (products with a price, product-page URLs listed without a price)."""
+    from urllib.parse import urljoin
+
+    data = extruct.extract(html, base_url=url, syntaxes=["json-ld", "microdata"], errors="ignore")
+    found: list[dict] = []
+    follow: list[str] = []
+    seen: set[str] = set()
+    nodes = _products(data.get("json-ld", [])) + [
+        m.get("properties", m) for m in _products(data.get("microdata", []))
+    ]
+    for product in nodes:
+        offers = product.get("offers")
+        offer = offers[0] if isinstance(offers, list) and offers else offers
+        link = product.get("url") or (offer.get("url") if isinstance(offer, dict) else None)
+        name = product.get("name")
+        if not link or not name:
+            continue
+        link = urljoin(url, str(link))
+        if link in seen:
+            continue
+        seen.add(link)
+        price, _, in_stock, currency = _offer_price(offers)
+        if price is None:
+            follow.append(link)
+            continue
+        found.append(
+            {
+                "title": str(name)[:300],
+                "url": link,
+                "price": price,
+                "currency": currency or "USD",
+                "in_stock": in_stock,
+                "gtin": _gtin(product),
+                "sku": str(product.get("sku"))[:40] if product.get("sku") else None,
+                "mpn": str(product.get("mpn"))[:80] if product.get("mpn") else None,
+                "brand": _brand(product),
+            }
+        )
+        if len(found) >= limit:
+            break
+    # ItemList entries that only carry a URL
+    for node in data.get("json-ld", []):
+        for el in (node.get("itemListElement") or []) if isinstance(node, dict) else []:
+            link = el.get("url") if isinstance(el, dict) else None
+            if link and urljoin(url, link) not in seen:
+                follow.append(urljoin(url, link))
+    return found, follow[:limit]
+
+
+def extract_product_page(html: str, url: str) -> dict[str, Any] | None:
+    """One product page: price plus the identifiers used for matching."""
+    data = extruct.extract(html, base_url=url, syntaxes=["json-ld"], errors="ignore")
+    for product in _products(data.get("json-ld", [])):
+        price, _, in_stock, currency = _offer_price(product.get("offers"))
+        if price is not None and product.get("name"):
+            return {
+                "title": str(product["name"])[:300],
+                "url": url,
+                "price": price,
+                "currency": currency or "USD",
+                "in_stock": in_stock,
+                "gtin": _gtin(product),
+                "sku": str(product.get("sku"))[:40] if product.get("sku") else None,
+                "mpn": str(product.get("mpn"))[:80] if product.get("mpn") else None,
+                "brand": _brand(product),
+            }
+    found = extract_price(html, url)
+    if found.get("price") is None or not found.get("title"):
+        return None
+    return {
+        "title": str(found["title"])[:300],
+        "url": url,
+        "price": found["price"],
+        "currency": found.get("currency") or "USD",
+        "in_stock": found.get("in_stock"),
+        "gtin": None,
+        "sku": None,
+        "mpn": None,
+        "brand": found.get("brand"),
+    }

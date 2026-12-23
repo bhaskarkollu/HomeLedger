@@ -25,23 +25,26 @@
   {% endfor %}</tbody></table></div>
 {% else %}
 <div class="table-wrap {{ low('items') }}"><table class="data">
-  <thead><tr><th>Item</th><th>SKU / item no.</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th>Category</th><th>For</th><th>Product link (price tracking)</th></tr></thead>
+  <thead><tr><th>Item</th><th>SKU / item no.</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Discount</th><th>Taxed</th><th>Category</th><th>For</th><th>Product link (price tracking)</th></tr></thead>
   <tbody>{% for it in p['items'] or [{}] %}{% set i = loop.index0 %}
     <tr><td><label class="sr-only" for="in{{ i }}">Item name</label><input id="in{{ i }}" class="input" name="items-{{ i }}-name" value="{{ it.name or '' }}" style="min-width:160px"></td>
       <td><input class="input" aria-label="SKU" name="items-{{ i }}-sku" value="{{ it.sku or it.item_number or '' }}" style="width:130px"></td>
       <td><input class="input" aria-label="Quantity" name="items-{{ i }}-qty" inputmode="decimal" style="width:60px" value="{{ it.qty or '' }}"></td>
       <td><input class="input" aria-label="Unit price" name="items-{{ i }}-unit_price" inputmode="decimal" style="width:90px" value="{{ it.unit_price or '' }}"></td>
       <td><input class="input" aria-label="Discount" name="items-{{ i }}-discount" inputmode="decimal" style="width:80px" value="{{ it.discount or '' }}"></td>
+      <td><input type="hidden" name="items-{{ i }}-taxable" value="false"><input type="checkbox" aria-label="Taxed" name="items-{{ i }}-taxable" value="true" {% if it.get('taxable', True) is not sameas false %}checked{% endif %}></td>
       <td><select class="input" aria-label="Category" name="items-{{ i }}-category" style="width:130px"><option value="">Auto</option>{% for c in categories %}<option value="{{ c }}" {% if it.category == c %}selected{% endif %}>{{ c|label }}</option>{% endfor %}</select></td>
       <td><select class="input" aria-label="For" name="items-{{ i }}-member_id" style="width:120px"><option value="">Same</option>{% for m in members[1:] %}<option value="{{ m.id }}" {% if it.member_id == m.id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></td>
       <td><input class="input" aria-label="Product link" name="items-{{ i }}-url" type="url" placeholder="https://…" value="{{ it.url or '' }}" style="min-width:180px"></td></tr>
   {% endfor %}</tbody></table></div>
 {% endif %}
 
-<div class="totals">
+<p class="live-totals" id="live-totals" aria-live="polite"></p>
+<div class="totals" data-live-totals>
   <label class="sub" for="discount_total">Receipt discounts</label><input id="discount_total" class="input" name="discount_total" inputmode="decimal" value="{{ p.discount_total or '' }}">
   <label class="sub {{ low('tax') }}" for="tax">Tax</label><input id="tax" class="input" name="tax" inputmode="decimal" value="{{ p.tax or '' }}">
   <label class="sub" for="tip">Tip</label><input id="tip" class="input" name="tip" inputmode="decimal" value="{{ p.tip or '' }}">
   <label class="sub {{ low('total') }}" for="total"><strong>Total</strong></label><input id="total" class="input" name="total" inputmode="decimal" value="{{ p.total or '' }}" placeholder="auto">
 </div>
 <div class="field"><label for="notes">Notes</label><input id="notes" name="notes" value="{{ p.notes or '' }}"></div>
+<script src="/static/js/totals.js" defer></script>

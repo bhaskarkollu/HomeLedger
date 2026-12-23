@@ -16,7 +16,12 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/1")
 PROCS = int(os.environ.get("SANDBOX_SPIDER_PROCS", "4"))
 JOB_TIMEOUT = int(os.environ.get("SANDBOX_JOB_TIMEOUT_S", "900"))
 CONSUMER = os.environ.get("HOSTNAME", socket.gethostname())
-SPIDERS = {"price": "price", "deal_feed": "deals", "receipt_link": "receipt_link"}
+SPIDERS = {
+    "price": "price",
+    "deal_feed": "deals",
+    "receipt_link": "receipt_link",
+    "market": "market",
+}
 
 
 async def ensure_group(r: aioredis.Redis) -> None:

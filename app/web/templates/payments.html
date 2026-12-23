@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Incoming payments · HomeLedger{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><h1>Incoming payments</h1>
+    <p class="muted">Rent, interest, fees, commission and referrals you expect each month. After each expected date we ask whether it arrived, every day for a week; unconfirmed payments then show as <span class="due">Due</span>.</p></div>
+</header>
+
+<div id="pay-summary" class="stack" hx-get="/payments/summary" hx-trigger="payments-changed from:body">
+  {% include "partials/payments_summary.html" %}
+</div>
+
+<section class="card stack">
+  <div class="section-head" style="margin:0"><h2>Schedule</h2>
+    <button class="btn btn-sm btn-primary" hx-get="/payments/new-row" hx-target="#pay-rows" hx-swap="beforeend">+ Add payment</button></div>
+  <div class="table-wrap"><table class="data editable" aria-describedby="pay-help">
+    <thead><tr><th>Type</th><th>From</th><th class="num">Amount</th><th>Expected</th><th>Until</th><th>Last received</th><th>Status</th><th>Alerts</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody id="pay-rows">
+      {% for p in rows %}{% include "partials/payment_row.html" %}{% endfor %}
+      {% if not rows %}{% set p = new %}{% include "partials/payment_row_edit.html" %}{% endif %}
+    </tbody>
+  </table></div>
+  <p id="pay-help" class="sub">Alerts: email always works once your email is set; SMS needs a phone number on your <a href="/profile#notifications">profile</a>{% if not has_phone %} (none yet){% endif %}. Reply to a check with <strong>YES</strong> or <strong>NO</strong> and the code it shows, e.g. <code>YES K7QZ2P</code>, or use the buttons in the email.</p>
+</section>
+{% endblock %}

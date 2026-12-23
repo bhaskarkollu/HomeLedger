@@ -10,10 +10,14 @@ from decimal import Decimal
 from typing import Any
 
 from app.core.util import money
+from app.ingest.totals import reconcile
 
 AMOUNT = r"-?\$?\s?\d{1,6}(?:,\d{3})*\.\d{2}-?"
 AMOUNT_RE = re.compile(AMOUNT)
-TRAILING_AMOUNT_RE = re.compile(rf"(?P<amount>{AMOUNT})\s*[A-Z]{{0,2}}\s*$")
+TRAILING_AMOUNT_RE = re.compile(rf"(?P<amount>{AMOUNT})\s*(?P<flag>[A-Z]{{0,2}})\s*$")
+# Tax flags printed after an amount. Anything else (T, TX, A, X, ...) counts as taxable.
+NON_TAXABLE_FLAGS = {"N", "NT", "E", "F", "FN", "Z"}
+TAX_EXCLUDE = ["PRE-TAX", "PRETAX", "TAXABLE", "TAX EXEMPT", "NON-TAX", "NONTAX", "TAX ID", "TAX#"]
 QTY_AT_RE = re.compile(r"(?P<qty>\d+)\s*@\s*\$?(?P<price>\d+\.\d{2})")
 SKU_LINE_RE = re.compile(
     r"^\s*(?P<sku>[0-9][0-9\- ]{4,20}[0-9])\s*(?:(?P<qty>\d+)\s*@\s*\$?(?P<price>\d+\.\d{2}))?\s*$"
@@ -145,6 +149,43 @@ def _keyed_amount(
     return None, None
 
 
+def _tax_total(lines: list[str], start: int) -> tuple[Decimal | None, list[Decimal]]:
+    """Sum every tax line after the items (state + county + city ...).
+
+    A printed "TOTAL TAX" / "TAX TOTAL" wins, because it already is that sum."""
+    parts: list[Decimal] = []
+    for idx in range(start, len(lines)):
+        upper = lines[idx].upper()
+        if "TAX" not in upper or any(x in upper for x in TAX_EXCLUDE):
+            continue
+        value = _amount_after(lines[idx])
+        if value is None:
+            continue
+        if "TOTAL TAX" in upper or "TAX TOTAL" in upper:
+            return value, [value]
+        if any(k in upper for k in SUBTOTAL_KEYS) or (
+            "TOTAL" in upper and "TAX" not in upper.split("TOTAL")[0]
+        ):
+            continue
+        parts.append(value)
+    return (sum(parts, Decimal("0.00")) if parts else None), parts
+
+
+def _receipt_discounts(lines: list[str], start: int, stop: int) -> Decimal:
+    """Coupons and savings printed below the subtotal (not attached to an item line)."""
+    found = Decimal("0.00")
+    for idx in range(start, stop):
+        upper = lines[idx].upper()
+        if not any(w in upper for w in DISCOUNT_WORDS) or "TOTAL SAVINGS" in upper:
+            continue
+        if "YOU SAVED" in upper or "SAVINGS TODAY" in upper:
+            continue  # summaries of item-level discounts, not an extra discount
+        value = _amount_after(lines[idx])
+        if value is not None:
+            found += abs(value)
+    return found
+
+
 def classify(text: str) -> tuple[str, float]:
     upper = text.upper()
     hits = sum(1 for s in FOOD_SIGNALS if s in upper)
@@ -189,28 +230,49 @@ def parse_receipt(text: str) -> dict[str, Any]:
     payment_mode, last4, pay_conf = _payment(text)
 
     subtotal, sub_idx = _keyed_amount(lines, SUBTOTAL_KEYS)
-    tax, _ = _keyed_amount(lines, TAX_KEYS, exclude=["PRE-TAX", "TAXABLE"])
-    tip, _ = _keyed_amount(lines, TIP_KEYS, exclude=["SUGGESTED"])
-    total, total_idx = _keyed_amount(lines, TOTAL_KEYS, exclude=SUBTOTAL_KEYS + ["ITEMS"])
+    tip, _ = _keyed_amount(lines, TIP_KEYS, exclude=["SUGGESTED", "%"])
+    total, total_idx = _keyed_amount(
+        lines, TOTAL_KEYS, exclude=SUBTOTAL_KEYS + ["ITEMS", "TOTAL TAX", "TAX TOTAL", "SAVINGS"]
+    )
     paid, _ = _keyed_amount(lines, PAID_KEYS, exclude=["UNPAID"])
 
     end = min(i for i in [sub_idx, total_idx, len(lines)] if i is not None)
     items, food_items = _items(lines, end, kind)
+    tax, tax_parts = _tax_total(lines, end)
+    extra_discount = _receipt_discounts(
+        lines, end, total_idx if total_idx is not None and total_idx > end else len(lines)
+    )
 
     item_sum = sum((i["paid"] for i in items), Decimal("0.00"))
     food_sum = sum((f["paid"] for f in food_items), Decimal("0.00"))
     discounts = sum((i["discount"] for i in items), Decimal("0.00"))
     gross = sum((i["unit_price"] * i["qty"] for i in items), Decimal("0.00")) + food_sum
-    if subtotal is None:
-        subtotal = (item_sum + food_sum) if (items or food_items) else None
-    if total is None and subtotal is not None:
-        total = subtotal + (tax or 0) + (tip or 0)
+    flagged = any(i.get("taxable") is False for i in items)
+    taxable_base = (
+        sum((i["paid"] for i in items if i.get("taxable") is not False), Decimal("0.00"))
+        if flagged
+        else None
+    )
+
+    rec = reconcile(
+        item_sum + food_sum,
+        has_items=bool(items or food_items),
+        subtotal=subtotal,
+        receipt_discount=extra_discount,
+        tax=tax,
+        tip=tip,
+        total=total,
+        paid=paid if paid is not None and paid > 0 else None,
+        taxable_base=taxable_base,
+    )
+    subtotal, tax, total, paid = rec.subtotal, rec.tax, rec.total, rec.paid
+    if not flagged:
+        for i in items:
+            i.pop("taxable", None)
 
     flags = []
-    if total is not None and (items or food_items):
-        expected = (item_sum + food_sum + (tax or 0) + (tip or 0)).quantize(Decimal("0.01"))
-        if abs(expected - total) > Decimal("0.05"):
-            flags.append("totals_mismatch")
+    if any(c.code in ("total", "items_subtotal") and not c.ok for c in rec.checks):
+        flags.append("totals_mismatch")
     if not items and not food_items:
         flags.append("no_line_items")
 
@@ -222,11 +284,15 @@ def parse_receipt(text: str) -> dict[str, Any]:
         "store": store_conf,
         "purchased_at": date_conf,
         "total": 0.9 if total is not None else 0.0,
-        "tax": 0.85 if tax is not None else 0.4,
+        "tax": (0.6 if "tax" in rec.derived else 0.9) if tax is not None else 0.4,
         "payment_mode": pay_conf,
         "kind": kind_conf,
-        "items": 0.8 if (items or food_items) and "totals_mismatch" not in flags else 0.4,
+        "items": (0.9 if rec.ok else 0.8)
+        if (items or food_items) and "totals_mismatch" not in flags
+        else 0.4,
     }
+    if "total" in rec.derived:
+        confidence["total"] = 0.6
     return {
         "kind": kind,
         "store": store,
@@ -238,13 +304,17 @@ def parse_receipt(text: str) -> dict[str, Any]:
         "food_items": [_jsonable(f) for f in food_items],
         "serves": int(guests[1]) if guests else None,
         "subtotal": _s(subtotal if subtotal is not None else gross),
-        "discount_total": _s(discounts),
+        "discount_total": _s(discounts + extra_discount),
         "tax": _s(tax),
+        "tax_lines": [_s(t) for t in tax_parts] if len(tax_parts) > 1 else [],
+        "tax_rate": _s(rec.tax_rate),
         "tip": _s(tip),
         "total": _s(total),
         "paid": _s(paid if paid is not None and paid > 0 else total),
         "return_by": return_by.isoformat() if return_by else None,
         "flags": flags,
+        "checks": [{**c, "diff": _s(c["diff"])} for c in rec.checks_json()],
+        "derived": rec.derived,
         "confidence": confidence,
     }
 
@@ -262,6 +332,8 @@ def _items(lines: list[str], end: int, kind: str) -> tuple[list[dict], list[dict
         line = lines[idx]
         upper = line.upper()
         if any(w in upper for w in SKIP_WORDS) or any(k in upper for k in TOTAL_KEYS + TAX_KEYS):
+            continue
+        if any(k in upper for k in SUBTOTAL_KEYS):
             continue
         sku_line = SKU_LINE_RE.match(line)
         if sku_line and items:
@@ -314,6 +386,7 @@ def _items(lines: list[str], end: int, kind: str) -> tuple[list[dict], list[dict
                     "unit_price": unit,
                     "discount": Decimal("0.00"),
                     "paid": amount,
+                    "taxable": (m["flag"] or "") not in NON_TAXABLE_FLAGS,
                 }
             )
     return items, food

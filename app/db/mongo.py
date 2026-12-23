@@ -13,6 +13,7 @@ RECEIPTS = "receipts"
 DEALS = "deals"
 APP_CONFIG = "app_config"
 AUDIT_LOG = "audit_log"
+NOTIFICATIONS = "notifications"  # email/SMS outbox, one doc per message
 
 
 class Mongo:
