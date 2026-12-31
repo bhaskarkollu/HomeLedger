@@ -1,0 +1,68 @@
+# Fly.io config for the WizeTracker web app and its background workers.
+# Deploy:  fly deploy            (uses this file and the Dockerfile)
+# Change `app` to a name that is unique on Fly, and `primary_region` to your nearest region.
+
+app = "wizetracker"
+primary_region = "iad"
+
+[build]
+
+# Runs once per deploy, before any process group is replaced.
+[deploy]
+  release_command = "sh -c 'alembic upgrade head && python -m app.db.indexes'"
+
+# Non-secret settings. Put secrets with `fly secrets set` (see the README deploy section).
+[env]
+  PORT = "8080"
+  ENVIRONMENT = "prod"
+  COOKIE_SECURE = "true"
+  LOG_JSON = "true"
+  SEED_ADMIN = "false"
+  SEED_TEST_USER = "false"
+  SEED_DEMO_DATA = "false"
+
+# One image, several process groups. Each runs its own command.
+[processes]
+  web = "uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8080 --proxy-headers"
+  worker-ocr = "celery -A app.workers.celery_app worker -Q ocr --pool=prefork --concurrency=2 -n ocr@%h -l INFO"
+  worker-crawl = "celery -A app.workers.celery_app worker -Q crawl --pool=threads --concurrency=4 -n crawl@%h -l INFO"
+  beat = "celery -A app.workers.celery_app beat -l INFO --schedule /tmp/celerybeat-schedule"
+
+[http_service]
+  processes = ["web"]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    path = "/api/v1/health/live"
+    timeout = "5s"
+
+[[vm]]
+  processes = ["web"]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[[vm]]
+  processes = ["worker-ocr"]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[[vm]]
+  processes = ["worker-crawl"]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[[vm]]
+  processes = ["beat"]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

@@ -1,0 +1,16 @@
+# Fly.io config for the isolated crawler sandbox (a separate Fly app, no public port).
+# Deploy from this folder:  cd crawler_sandbox && fly deploy
+# Set REDIS_URL with `fly secrets set REDIS_URL=rediss://...` to the same Redis as the main app (db 1).
+
+app = "wizetracker-crawler"
+primary_region = "iad"
+
+[build]
+
+[env]
+  SANDBOX_PLAYWRIGHT_CONTEXTS = "0"
+
+[[vm]]
+  memory = "2gb"
+  cpu_kind = "shared"
+  cpus = 1
